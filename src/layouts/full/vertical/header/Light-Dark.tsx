@@ -16,12 +16,15 @@ const LightDark = () => {
       setActiveMode(activeMode === "light" ? "dark" : "light");
     };
 
-    if (!(document as any).startViewTransition) {
+    const view = document as Document & {
+      startViewTransition?: (callback: () => void) => { ready: Promise<void> };
+    };
+    if (!view.startViewTransition) {
       toggleMode();
       return;
     }
 
-    const transition = (document as any).startViewTransition(() => {
+    const transition = view.startViewTransition(() => {
       toggleMode();
     });
 
@@ -52,6 +55,7 @@ const LightDark = () => {
           variant="ghost"
           className=" h-10 w-10  hover:bg-primary/5  rounded-full cursor-pointer"
           onClick={toggleTheme}
+          aria-label="Switch to dark theme"
         >
           <Moon className="size-5" />
         </Button>
@@ -61,6 +65,7 @@ const LightDark = () => {
           variant="ghost"
           className=" h-10 w-10  hover:bg-primary/5  rounded-full cursor-pointer"
           onClick={toggleTheme}
+          aria-label="Switch to light theme"
         >
           <Sun className="size-5" />
         </Button>

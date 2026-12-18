@@ -253,8 +253,8 @@ const ManageBlogTable = () => {
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
     globalFilterFn: (
-      row: { getValue: (arg0: any) => any },
-      columnId: any,
+      row: { getValue: (columnId: string) => unknown },
+      columnId: string,
       filterValue: string
     ) => {
       return String(row.getValue(columnId))

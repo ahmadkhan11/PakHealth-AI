@@ -1,0 +1,85 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Button } from 'src/components/ui/button';
+import { Input } from 'src/components/ui/input';
+import { Label } from 'src/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'src/components/ui/table';
+import { EmptyState, PageHeader } from 'src/components/pakhealth/chrome';
+import { useAccessControl, usePatient } from 'src/context/pakhealth/hooks';
+
+export default function PatientSearchPage() {
+  const navigate = useNavigate();
+  const { patients, selectPatient } = usePatient();
+  const { access } = useAccessControl();
+  const [query, setQuery] = useState('');
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return patients.filter((patient) => {
+      const conditions = patient.conditions
+        .filter((item) => access[patient.id] !== false || item.layer === 'general')
+        .map((item) => item.name)
+        .join(' ');
+      const haystack = `${patient.name} ${patient.cnic} ${patient.city} ${patient.bloodGroup} ${conditions}`.toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [patients, query, access]);
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Patient search"
+        title="Find a demonstration chart"
+        description="Search by name, dummy CNIC, city, blood group, or a condition you are allowed to see."
+      />
+      <div className="max-w-xl space-y-1">
+        <Label htmlFor="patient-search">Search</Label>
+        <Input id="patient-search" value={query} placeholder="Name or CNIC" onChange={(event) => setQuery(event.target.value)} />
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title="No patient matched" body="Try Ayesha, Hassan, Fatima, or a dummy CNIC such as 35202-1234567-1." />
+      ) : (
+        <div className="rounded-xl border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Patient</TableHead>
+                <TableHead>Dummy CNIC</TableHead>
+                <TableHead>Age</TableHead>
+                <TableHead>Blood</TableHead>
+                <TableHead>Access</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((patient) => (
+                <TableRow key={patient.id}>
+                  <TableCell>
+                    <p className="font-medium">{patient.name}</p>
+                    <p className="text-xs text-muted-foreground">{patient.city}</p>
+                  </TableCell>
+                  <TableCell>{patient.cnic}</TableCell>
+                  <TableCell>{patient.age}</TableCell>
+                  <TableCell>{patient.bloodGroup}</TableCell>
+                  <TableCell>{access[patient.id] === false ? 'General only' : 'General + specific'}</TableCell>
+                  <TableCell>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        selectPatient(patient.id);
+                        navigate('/doctor/records');
+                      }}
+                    >
+                      Open record
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}

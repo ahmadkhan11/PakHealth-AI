@@ -1,136 +1,90 @@
-
-
+import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { LogOut, Settings, UserRound } from 'lucide-react';
 import {
   Sheet,
   SheetTrigger,
   SheetContent,
-  SheetFooter,
   SheetClose,
-} from "src/components/ui/sheet";
-import { Avatar, AvatarImage, AvatarFallback } from "src/components/ui/avatar";
-import { Button } from "src/components/ui/button";
-import { Icon } from "@iconify/react";
+} from 'src/components/ui/sheet';
+import { Avatar, AvatarFallback } from 'src/components/ui/avatar';
+import { Button } from 'src/components/ui/button';
+import { useAuth } from 'src/context/pakhealth/hooks';
+import type { Role } from 'src/types/pakhealth';
+import { homeFor } from 'src/utils/pakhealth/format';
+import { ROLE_LABEL } from 'src/utils/pakhealth/labels';
 
-import { cn } from "src/lib/utils";
-import { Mailbox } from 'lucide-react';
+const ROLES: Role[] = ['patient', 'doctor', 'paramedic'];
 
-import { profileDD } from "./data";
-import { Link } from "react-router";
-import avatar from '@/assets/images/profile/avtar.webp';
-import Buynow from '@/assets/images/backgrounds/sidebarbuynow.svg';
+function initials(name: string) {
+  return name.split(' ').slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase();
+}
+
 export default function ProfileSheet() {
+  const navigate = useNavigate();
+  const { session, switchRole, logout } = useAuth();
+  const name = session?.name ?? 'PakHealth';
 
+  function choose(role: Role) {
+    switchRole(role);
+    navigate(homeFor(role));
+    toast.success(`Switched to the ${ROLE_LABEL[role]} demo`);
+  }
 
   return (
     <Sheet>
-      {/* Trigger Button */}
-      <SheetTrigger className="cursor-pointer hover:bg-primary/5 flex items-center justify-center rounded-full h-10 w-10">
+      <SheetTrigger className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-primary/5" aria-label="Open profile and demo roles">
         <Avatar className="h-8 w-8">
-          <AvatarImage src={avatar} alt="profile" />
-          <AvatarFallback>CM</AvatarFallback>
+          <AvatarFallback>{initials(name)}</AvatarFallback>
         </Avatar>
       </SheetTrigger>
-
-      {/* Drawer Panel */}
-      <SheetContent
-        showCloseButton={false}
-        side="right"
-        className="border-s-0 w-full sm:max-w-80 max-w-60"
-      >
-        <SheetClose className="absolute top-5 end-5 p-2 hover:bg-primary/5 hover:text-primary rounded-full">
-          <Icon icon="tabler:x" width={20} height={20} />
-        </SheetClose>
-        {/* Top Profile Section */}
-        <div className="p-6 py-6">
-          <div className="flex flex-col gap-4 justify-center items-center pt-10">
-            <Avatar className="h-16 w-16">
-              <AvatarImage
-                src={avatar}
-                alt="Profile"
-                width={30}
-                height={30}
-              />
-              <AvatarFallback>CM</AvatarFallback>
-            </Avatar>
-
-            <div className="text-center">
-              <h6 className="text-lg font-semibold">Cameron</h6>
-              <div className="flex items-center gap-2 justify-center">
-                <Mailbox
-                  size={18} className="text-muted-foreground"
-                />
-                <span className="text-sm font-normal text-muted-foreground">
-                  info@shadcndashboard.com
-                </span>
-              </div>
-            </div>
+      <SheetContent side="right" className="w-full sm:max-w-80">
+        <SheetClose className="sr-only">Close</SheetClose>
+        <div className="flex flex-col items-center gap-3 px-6 pt-10 text-center">
+          <Avatar className="h-16 w-16">
+            <AvatarFallback>{initials(name)}</AvatarFallback>
+          </Avatar>
+          <div>
+            <h2 className="text-lg font-semibold">{name}</h2>
+            <p className="text-sm text-muted-foreground">{session?.email}</p>
+            <p className="mt-1 text-xs font-medium uppercase tracking-wide text-primary">
+              {session ? ROLE_LABEL[session.role] : 'Demo'}
+            </p>
           </div>
         </div>
-
-        {/* Menu List */}
-        <div className="border-t  border-border">
-          <ul className="flex flex-col gap-2 p-6">
-            {profileDD.map((item) => (
-              <li key={item.title} className="group">
-                <Link
-                  to={item.href}
-                  className={cn(
-                    "flex gap-3 py-2 px-3 rounded-md group-hover:bg-primary/5 text-muted-foreground"
-                  )}
-                >
-                  <item.avatar
-                    width={20}
-                    height={20}
-                    className="group-hover:text-primary"
-                  />
-
-                  <div className="flex gap-3 items-center">
-                    <h6 className="text-sm group-hover:text-primary">
-                      {item.title}
-                    </h6>
-
-                    {item.badge && (
-                      <span className="h-5 w-6 text-sm flex justify-center items-center text-primary rounded-sm bg-primary/5">
-                        4
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-6 space-y-2 border-t px-6 py-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demonstrate a role</p>
+          {ROLES.map((role) => (
+            <Button
+              key={role}
+              type="button"
+              variant={session?.role === role ? 'default' : 'outline'}
+              className="w-full justify-start"
+              onClick={() => choose(role)}
+            >
+              <UserRound />
+              {ROLE_LABEL[role]}
+            </Button>
+          ))}
         </div>
-
-        {/* Footer */}
-        <SheetFooter className="px-0 pb-6">
-          <div className="border-t border-border w-full">
-            <div className="rounded-sm pt-6 flex flex-col justify-center items-center gap-3">
-              <div>
-                <img
-                  src={Buynow}
-                  alt="login-bg"
-                />
-              </div>
-
-              <div className="text-center">
-                <h5 className="text-xl font-semibold">
-                  Grab ShadcnDashboard Admin
-                </h5>
-                <p className="text-sm text-muted-foreground">
-                  Customize your dashboard
-                </p>
-              </div>
-
-              <Button
-                variant="secondary"
-                render={<Link to="/auth/auth2/login" />}
-                className="text-primary"
-              >
-                Log Out
-              </Button>
-            </div>
-          </div>
-        </SheetFooter>
+        <div className="space-y-2 px-6">
+          <Button type="button" variant="outline" className="w-full justify-start" onClick={() => navigate('/settings')}>
+            <Settings />
+            Settings
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full justify-start"
+            onClick={() => {
+              logout();
+              navigate('/auth/login');
+            }}
+          >
+            <LogOut />
+            Log out
+          </Button>
+        </div>
       </SheetContent>
     </Sheet>
   );

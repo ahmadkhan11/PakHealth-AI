@@ -1,0 +1,140 @@
+{
+  "product": "PakHealth AI",
+  "scope": "Frontend-only quality assurance. No backend, OCR, or AI service was added.",
+  "executedAt": "2026-12-19T00:30:00+05:00",
+  "appUrl": "http://localhost:5173",
+  "method": "Browser workflow against the running Vite dev server, plus npm run lint and npm run build. Results below were observed in this audit. Checks that were not run are listed under notExecuted.",
+  "commands": {
+    "lint": {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "note": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0. Ran after the audit fixes."
+    },
+    "build": {
+      "command": "npm run build",
+      "exitCode": 0,
+      "note": "tsc && vite build succeeded. Vite 8.1.5 reported existing chunk-size warnings for iconify and the MSW browser bundle. No type errors."
+    },
+    "automatedTests": {
+      "command": null,
+      "exitCode": null,
+      "note": "package.json has dev, build, lint, and preview only. No automated test script exists, so none were run."
+    }
+  },
+  "summary": {
+    "executed": 44,
+    "passed": 43,
+    "failed": 0,
+    "blockedByBrowser": 1
+  },
+  "tests": [
+    {"id": "auth-unauthenticated", "area": "Authentication", "name": "Signed-out visit to /doctor/overview", "status": "passed", "evidence": "Redirected to /auth/login."},
+    {"id": "auth-wrong-password", "area": "Authentication", "name": "Doctor login with wrong password", "status": "passed", "evidence": "Alert: Password does not match this demo account."},
+    {"id": "auth-login-patient", "area": "Authentication", "name": "Typed login patient@pakhealth.demo / Demo@123", "status": "passed", "evidence": "Landed on /patient/overview as Ayesha Khan. Repeated successfully after Restore original dummy data."},
+    {"id": "auth-login-doctor", "area": "Authentication", "name": "Typed login doctor@pakhealth.demo / Demo@123", "status": "passed", "evidence": "Landed on /doctor/overview as Dr. Sana Malik."},
+    {"id": "auth-login-paramedic", "area": "Authentication", "name": "Typed login paramedic@pakhealth.demo / Demo@123", "status": "passed", "evidence": "Landed on /emergency as Usman Ali."},
+    {"id": "auth-logout", "area": "Authentication", "name": "Log out", "status": "passed", "evidence": "Profile Log out returned to /auth/login and stored session was null."},
+    {"id": "auth-refresh-remember", "area": "Authentication", "name": "Session survives refresh when remember is on", "status": "passed", "evidence": "Doctor and paramedic sessions were still signed in after a full navigation reload."},
+    {"id": "auth-refresh-no-remember", "area": "Authentication", "name": "Remember unchecked keeps the tab session only", "status": "passed", "evidence": "Patient login stored no session in localStorage and stored patient@pakhealth.demo in sessionStorage. Reload of the same tab stayed signed in. A new tab opened at /patient/overview redirected to /auth/login."},
+    {"id": "auth-role-switch", "area": "Authentication", "name": "Role switch without a storage wipe", "status": "passed", "evidence": "Profile buttons switched Patient, Doctor, and Emergency Paramedic and routed to each role home."},
+    {"id": "auth-guard-doctor", "area": "Authentication", "name": "Doctor cannot open the patient home", "status": "passed", "evidence": "Full navigation to /patient/overview redirected to /doctor/overview."},
+    {"id": "auth-guard-paramedic", "area": "Authentication", "name": "Paramedic cannot open doctor safety", "status": "passed", "evidence": "Full navigation to /doctor/safety redirected to /emergency."},
+    {"id": "auth-guard-patient", "area": "Authentication", "name": "Patient cannot open doctor safety or emergency lookup", "status": "passed", "evidence": "While signed in as the patient, /doctor/safety and /emergency/lookup redirected to /patient/overview."},
+    {"id": "auth-register-validation", "area": "Authentication", "name": "Registration validation", "status": "passed", "evidence": "Password short was rejected. patient@pakhealth.demo was rejected as already in the demo directory."},
+    {"id": "auth-register-otp", "area": "Authentication", "name": "Registration and OTP", "status": "passed", "evidence": "qa.tester@pakhealth.demo reached /auth/otp. Code 000000 was rejected. Code 123456 created the account and opened /patient/overview as QA."},
+    {"id": "auth-forgot", "area": "Authentication", "name": "Forgot password and reset", "status": "passed", "evidence": "Unknown email was rejected. patient@pakhealth.demo reached OTP. Code 111111 was rejected. Code 123456 opened reset. Mismatched passwords were rejected. NewDemo@123 returned to login. Demo@123 then failed and NewDemo@123 signed in."},
+    {"id": "history-add-edit-filters", "area": "Patient medical history", "name": "Add, edit, filters, and date range", "status": "passed", "evidence": "Empty save showed the required-fields error. QA home blood pressure was saved pending, edited to QA home blood pressure edited, and remained a single record after refresh. Specific layer, general layer, pending, type plus pending, a 2024 date range, and an unmatched search were checked on the patient chart."},
+    {"id": "history-pending-stays", "area": "Patient medical history", "name": "Pending chart records stay pending", "status": "passed", "evidence": "After scanner verification of other documents, QA home blood pressure edited and Seasonal rhinitis flare were still Pending on Ayesha's doctor chart."},
+    {"id": "history-grant-revoke", "area": "Patient medical history", "name": "Grant and revoke Specific History without reload", "status": "passed", "evidence": "The patient switch changed access from Hidden to Shared and back. The patient chart still listed Maintenance hemodialysis started while access was hidden from doctors."},
+    {"id": "privacy-off", "area": "Doctor permissions", "name": "Specific History hidden across doctor surfaces", "status": "passed", "evidence": "With Ayesha access off, doctor records omitted Maintenance hemodialysis and showed the restricted notice. Safety search did not show Kidney risk. Patient search for diabetes returned no patient. Hypertension still returned Ayesha. The generated brief included the hidden-history line and did not include kidney, dialysis, Type 2 diabetes, or ischemic heart disease."},
+    {"id": "privacy-on", "area": "Doctor permissions", "name": "Specific History returns when access is granted", "status": "passed", "evidence": "Without a full reload, doctor records showed Maintenance hemodialysis started. Safety showed Kidney risk: medicine on the renal-risk list. Search for diabetes and dialysis returned only Ayesha with General + specific. The brief listed Type 2 diabetes mellitus, ischemic heart disease, and the kidney-risk alert."},
+    {"id": "privacy-redaction", "area": "Doctor permissions", "name": "General note that mentions dialysis is redacted", "status": "passed", "evidence": "Expanded Routine medical review showed the redaction sentence instead of dialysis-day wording while access was off."},
+    {"id": "privacy-fatima", "area": "Doctor permissions", "name": "Fatima default access stays general only", "status": "passed", "evidence": "Fatima's doctor chart offered General history only and did not show thalassemia or family-history text. Search listed her as General only."},
+    {"id": "privacy-notifications", "area": "Doctor permissions", "name": "Doctor notifications omit hidden specific alerts", "status": "passed", "evidence": "While Ayesha access was off, the doctor notification list showed the warfarin interaction, HbA1c scenario, allergy conflict, and access notice. It did not show the kidney-risk title."},
+    {"id": "scanner-types", "area": "Scanner", "name": "JPG, JPEG, PNG, and PDF uploads", "status": "passed", "evidence": "clinic-photo.jpg extracted Amoxicillin. aspirin-note.jpeg extracted Aspirin with an image preview. ibuprofen-clinic.png extracted Ibuprofen and Knee pain with a preview. cbc-report.pdf extracted a CBC with an iframe preview."},
+    {"id": "scanner-reject", "area": "Scanner", "name": "Invalid type and oversized file", "status": "passed", "evidence": "A .txt file and a 2,000,001-byte JPEG were both rejected with: Use a JPG, JPEG, PNG, or PDF file under 2 MB."},
+    {"id": "scanner-edit-verify", "area": "Scanner", "name": "Edit extraction, verify once, and file the timeline", "status": "passed", "evidence": "Aspirin dosage was changed to 81 mg before Verify & Sign. One verified record was stored. The button became Already verified and a second click did not add a record. The timeline showed Aspirin 81 mg and Signed by Dr. Sana Malik."},
+    {"id": "scanner-pending-drafts", "area": "Scanner", "name": "Unverified uploads stay pending", "status": "passed", "evidence": "After two verifications, cbc-report.pdf, ibuprofen-clinic.png, handwritten-dental-rx.jpg, and hba1c-follow-up.pdf were still pending."},
+    {"id": "scanner-local-date", "area": "Scanner", "name": "Verified record uses the local calendar date", "status": "passed", "evidence": "The JPG verified after the date fix was stored as 2026-12-19. The earlier aspirin record, verified before the fix, remained 2026-12-18."},
+    {"id": "safety-allergy", "area": "Clinical safety", "name": "Penicillin allergy and amoxicillin", "status": "passed", "evidence": "Alert title Allergy conflict: penicillin-group medicine, severity critical, toast Demonstration alert. Not clinical advice. Critical filter showed that alert. Mark reviewed changed it to reviewed."},
+    {"id": "safety-kidney", "area": "Clinical safety", "name": "Kidney risk scenario respects specific access", "status": "passed", "evidence": "The kidney-risk alert was stored while access was off and was absent from safety, overview, and kidney search. Granting access showed it without a reload. Revoking access hid the title again. The Run Kidney risk control stayed visible as a scenario button."},
+    {"id": "safety-hba1c", "area": "Clinical safety", "name": "HbA1c deterioration", "status": "passed", "evidence": "New moderate alert included 9.1 and remained visible because the lab is general history. Roman Urdu on the overview used 8.4 to 9.1."},
+    {"id": "safety-interaction", "area": "Clinical safety", "name": "Warfarin and aspirin", "status": "passed", "evidence": "High alert Drug interaction: warfarin and aspirin named Hassan Raza. A second open alert with the same title was created later when the aspirin scan was verified. Both are separate actions, not a double submit."},
+    {"id": "safety-labels", "area": "Clinical safety", "name": "Demonstration labeling, filters, and history", "status": "passed", "evidence": "Safety page states the checks are not clinically validated. Severity filters and reviewed history were used. Toasts called the alerts demonstrations."},
+    {"id": "emergency-invalid", "area": "Emergency access", "name": "Invalid and unknown CNIC", "status": "passed", "evidence": "123 and 11111-2222222-3 both stayed on the lookup page with: No demonstration record matches this CNIC."},
+    {"id": "emergency-cnic", "area": "Emergency access", "name": "Dummy CNIC card", "status": "passed", "evidence": "35202-1234567-1 opened Ayesha Khan, O+, Penicillin, ischemic heart disease, hemodialysis schedule, and Imran Khan. Metformin, HbA1c, and other chart text were absent. The card says it is a demonstration and not a full record."},
+    {"id": "emergency-qr", "area": "Emergency access", "name": "QR payload and simulate button", "status": "passed", "evidence": "pakhealth-demo:42101-7654321-9 opened Hassan Raza, B+, atrial fibrillation, dialysis None recorded, and no warfarin, aspirin, or oncology text. Simulate QR scan opened Ayesha's card."},
+    {"id": "emergency-paramedic-notes", "area": "Emergency access", "name": "Paramedic notification list", "status": "passed", "evidence": "The open list contained access-status notices and the welcome note. It did not contain kidney, HbA1c, warfarin, or amoxicillin alerts."},
+    {"id": "brief-generate", "area": "Doctor brief", "name": "Generate and regenerate", "status": "passed", "evidence": "Generate created the three sections. Regenerate advanced the stored variant from 1 to 2 and the three-bullet summary changed on screen."},
+    {"id": "brief-copy", "area": "Doctor brief", "name": "Copy summary", "status": "blocked-by-browser", "evidence": "Copy summary was clicked. Toast: The browser blocked copying. Select the summary and copy it manually. Clipboard contents were not verified."},
+    {"id": "brief-access", "area": "Doctor brief", "name": "Brief follows specific-history access", "status": "passed", "evidence": "Access off produced a general-only brief with the hidden-history sentence. Access on included specific conditions and the kidney alert. Changing access cleared the previous brief instead of leaving it on screen."},
+    {"id": "urdu-all", "area": "Roman Urdu", "name": "All explanation categories", "status": "passed", "evidence": "Rendered and labeled as a predefined template, not a translation model: hba1c, penicillin, metformin, hypertension, dialysis, kidney, warning, follow-up, medicine, lab, diagnosis, and cardiac."},
+    {"id": "flags-pdf-audio", "area": "Application state", "name": "PDF export and audio readout toggles", "status": "passed", "evidence": "With both settings on, Export PDF and Play readout appeared. With both off, both controls were absent. Defaults from .env.development are false."},
+    {"id": "state-reset", "area": "Application state", "name": "Restore original dummy data", "status": "passed", "evidence": "Reset cleared the session, the registered user, the password override, and the QA record. Access returned to Ayesha true, Hassan true, Fatima false. Ayesha HbA1c returned to 6.9, 7.2, 8.4. Demo@123 worked again."},
+    {"id": "state-mobile", "area": "Application state", "name": "Narrow viewport smoke check", "status": "passed", "evidence": "At 390px, patient overview and history had no horizontal overflow and the navigation toggle was present."}
+  ],
+  "notExecuted": [
+    "Build-time flags other than the runtime PDF and audio toggles were not flipped. VITE_ENABLE_EMERGENCY_DEMO stayed true.",
+    "No automated unit, component, or end-to-end suite exists in package.json.",
+    "Clipboard success was not confirmed because this browser blocked write access.",
+    "Every dashboard template page outside PakHealth was not regression-tested.",
+    "A full WCAG audit and a full pass of every route at desktop and mobile were not done."
+  ],
+  "bugsFixed": [
+    {
+      "id": "specific-history-leak",
+      "summary": "Doctors could still see specific-history conditions, dialysis wording, kidney alerts, briefs, search hits, notifications, and sidebar counts after access was turned off.",
+      "fix": "Display-time redaction and filters in privacy helpers, doctor overview, safety, brief, notifications, and sidebar badges. Access changes delete the stored brief."
+    },
+    {
+      "id": "duplicate-verify",
+      "summary": "A second verification could file another timeline row.",
+      "fix": "Synchronous verified lock plus commit guards. The button shows Already verified."
+    },
+    {
+      "id": "upload-validation",
+      "summary": "Dropzone and upload checks did not consistently reject the wrong type or files over 2 MB.",
+      "fix": "Shared JPG, JPEG, PNG, and PDF check, including extension fallback, and a 2 MB dropzone limit."
+    },
+    {
+      "id": "optional-controls",
+      "summary": "PDF export and audio readout could appear while their settings were off.",
+      "fix": "Those controls render only when the matching setting is on."
+    },
+    {
+      "id": "utc-record-date",
+      "summary": "A scan verified after local midnight was dated with the UTC day, so the timeline showed 18 Dec while the queue showed 19 Dec.",
+      "fix": "Verified scan records now use the local calendar date."
+    },
+    {
+      "id": "urdu-record-topics",
+      "summary": "Cardiac, kidney, and dialysis explanation templates existed but those records used the generic diagnosis explanation.",
+      "fix": "Medical history maps those record types to the matching Roman Urdu topic."
+    },
+    {
+      "id": "csv-object-url",
+      "summary": "The shared table CSV download created an object URL and never revoked it.",
+      "fix": "The URL is revoked after the download click."
+    }
+  ],
+  "remainingLimitations": [
+    "Authentication, OTP 123456, charts, scanner extraction, safety rules, briefs, and Roman Urdu are browser simulations.",
+    "Hidden specific history remains in localStorage. The doctor UI filters it. A person with browser storage access can still read it.",
+    "There is no separate unavailable-patient flag. An unknown or malformed CNIC uses the same not-found message.",
+    "Emergency cards include the approved cardiac and dialysis fields. They do not include prescriptions or the rest of the chart.",
+    "Every newly registered demo patient is given the same placeholder CNIC, 99999-0000000-1.",
+    "Copy uses the Clipboard API and then a textarea fallback. This browser blocked both.",
+    "Scenario buttons such as Run Kidney risk stay on the safety page when that patient's data is hidden. They name the demo rule, not the hidden chart.",
+    "Safety scenarios select the patient they run against, so the scanner patient dropdown follows that selection.",
+    "PDF and audio defaults come from Vite env flags. Emergency demo, mock data, and demo auth were not turned off in a separate build.",
+    "Vite still warns that the iconify and MSW browser chunks are larger than 500 kB.",
+    "The stock table CSV helper is outside the PakHealth scanner. Scanner previews use data URLs, not object URLs."
+  ],
+  "securityLimitations": [
+    "Demo passwords and the OTP are public constants in the frontend.",
+    "The session and the full chart, including hidden specific history, are stored in localStorage or sessionStorage.",
+    "Role switching is a client-side demo control, not an authorization server.",
+    "Emergency lookup does not check a credential. Anyone who can open the paramedic demo can request a card by dummy CNIC.",
+    "No data leaves the browser for NADRA, a hospital, OCR, or an AI model. The app must not be treated as clinical software."
+  ]
+}

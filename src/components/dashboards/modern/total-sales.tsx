@@ -1,5 +1,3 @@
-;
-
 import { useEffect, useRef, useState } from "react";
 import { TrendingUp } from "lucide-react";
 import { Line, LineChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";

@@ -1,109 +1,65 @@
-import { useState } from "react";
-import * as NotificationData from "./data";
-import SimpleBar from "simplebar-react";
-import "simplebar-react/dist/simplebar.min.css";
+import { Link } from 'react-router';
 import { Bell } from 'lucide-react';
+import SimpleBar from 'simplebar-react';
+import 'simplebar-react/dist/simplebar.min.css';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from "src/components/ui/dropdown-menu";
-import { Badge } from "src/components/ui/badge";
-import { Button } from "src/components/ui/button";
-import { cn } from "src/lib/utils";
-import { Link } from "react-router";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from 'src/components/ui/dropdown-menu';
+import { Button } from 'src/components/ui/button';
+import { cn } from 'src/lib/utils';
+import { useAccessControl, useAuth, useNotifications, usePatient } from 'src/context/pakhealth/hooks';
+import { formatDateTime } from 'src/utils/pakhealth/format';
+import { notificationVisible } from 'src/utils/pakhealth/privacy';
 
 const Notifications = ({ className }: { className?: string }) => {
-    const [notifications, setNotifications] = useState(NotificationData.Notification);
+  const { session } = useAuth();
+  const { patients } = usePatient();
+  const { access } = useAccessControl();
+  const { notifications, markRead, markAllRead } = useNotifications();
+  const visible = notifications.filter((item) => (
+    notificationVisible(item, session?.role ?? 'patient', patients, access)
+  ));
+  const unreadCount = visible.filter((item) => !item.read).length;
 
-    const unreadCount = notifications.filter(item => !item.isRead).length;
-
-    const handleMarkAsRead = (index: number) => {
-        const updatedNotifications = [...notifications];
-        updatedNotifications[index] = { ...updatedNotifications[index], isRead: true };
-        setNotifications(updatedNotifications);
-    };
-
-    return (
-        <div className={cn("", className)}>
-            <DropdownMenu>
-                <DropdownMenuTrigger>
-                    <div className="relative cursor-pointer">
-                        {unreadCount > 0 && (
-                            <>
-                                <span className="h-2.5 w-2.5 bg-destructive rounded-full absolute top-1 end-2 text-xs text-center text-white z-1 animate-ping" />
-                                <span className="h-2.5 w-2.5 bg-destructive rounded-full absolute top-1 end-2 text-xs text-center text-white z-1" />
-                            </>
-                        )}
-                        <div className="flex justify-center items-center hover:bg-primary/5 w-10 h-10 rounded-full">
-                            <Bell
-                                className="size-5"
-                            />
-                        </div>
-                    </div>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    align="end"
-                    className="w-screen sm:w-[360px] py-6 px-0"
-                >
-                    <div className="flex items-center px-6 justify-between">
-                        <h3 className="text-lg font-semibold">Notifications</h3>
-                        {unreadCount > 0 && (
-                            <Badge className="px-3 bg-primary dark:bg-primary hover:bg-primary">{unreadCount} new</Badge>
-                        )}
-                    </div>
-
-                    {/* List */}
-                    <SimpleBar className="max-h-80 mt-3">
-                        <div className="flex flex-col">
-                            {notifications.map((item, index) => (
-                                <div
-                                    key={index}
-                                    onClick={() => handleMarkAsRead(index)}
-                                    className="px-6 py-3 flex justify-between items-center hover:bg-primary/5 cursor-pointer"
-                                >
-                                    <div className="flex items-center w-full">
-                                        <div
-                                            className={cn(
-                                                "h-11 w-11 shrink-0 rounded-full flex justify-center items-center",
-                                                item.bgcolor
-                                            )}
-                                        >
-
-                                            <item.icon height={20}
-                                                className={item.color} />
-                                        </div>
-
-                                        <div className="ps-4 flex justify-between w-full">
-                                            <div className="w-3/4 text-start">
-                                                <h5 className={cn("mb-1 text-sm font-normal", !item.isRead && "font-semibold")}>
-                                                    {item.title}
-                                                </h5>
-                                                <div className="text-xs text-muted-foreground line-clamp-1">
-                                                    {item.subtitle}
-                                                </div>
-                                            </div>
-
-                                            <div className="text-xs self-start pt-1.5 dark:text-muted-foreground">
-                                                {item.time}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </SimpleBar>
-
-                    {/* Footer Button */}
-                    <div className="pt-5 px-6">
-                        <Button className="w-full" render={<Link to="#" />}>
-                            See All Notifications
-                        </Button>
-                    </div>
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
-    );
+  return (
+    <div className={cn('', className)}>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="Open notifications">
+          <div className="relative cursor-pointer">
+            {unreadCount > 0 && (
+              <span className="absolute end-2 top-1 z-1 h-2.5 w-2.5 rounded-full bg-destructive" />
+            )}
+            <div className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-primary/5">
+              <Bell className="size-5" />
+            </div>
+          </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-80 p-0" align="end">
+          <div className="flex items-center justify-between border-b px-3 py-2">
+            <p className="text-sm font-medium">Notifications</p>
+            <Button type="button" variant="ghost" size="sm" onClick={markAllRead}>Mark all read</Button>
+          </div>
+          <SimpleBar style={{ maxHeight: 320 }}>
+            {visible.length === 0 && <p className="p-4 text-sm text-muted-foreground">No notifications yet.</p>}
+            {visible.slice(0, 8).map((item) => (
+              <Link
+                key={item.id}
+                to={item.href ?? '/'}
+                onClick={() => markRead(item.id)}
+                className={cn('block border-b px-3 py-2 text-sm hover:bg-muted', !item.read && 'bg-primary/5')}
+              >
+                <p className="font-medium">{item.title}</p>
+                <p className="text-xs text-muted-foreground">{item.body}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+              </Link>
+            ))}
+          </SimpleBar>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 };
 
 export default Notifications;

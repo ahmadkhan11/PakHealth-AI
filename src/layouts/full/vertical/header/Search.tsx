@@ -1,105 +1,93 @@
-
-
-import { useState, useMemo } from "react";
-import { Component, Search as SearchIcon } from 'lucide-react';
-
-import SimpleBar from "simplebar-react";
-import SidebarContent from "../../vertical/sidebar/sidebaritems";
-
-
-import { Input } from "@/components/ui/input";
-import { Link } from "react-router";
+import { useMemo, useState } from 'react';
+import { Search as SearchIcon } from 'lucide-react';
+import { Link } from 'react-router';
+import { Input } from '@/components/ui/input';
+import { useAuth, usePatient } from 'src/context/pakhealth/hooks';
+import { buildPakHealthNav } from '../sidebar/pakhealth-nav';
 
 function Search() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
+  const { session } = useAuth();
+  const { patients, selectPatient } = usePatient();
+  const role = session?.role ?? 'patient';
 
-  // 🔍 Recursive search through menu
-  const searchItems = (items: any[], q: string, parentPath = "") => {
-    let results: any[] = [];
+  const pages = useMemo(() => {
+    const menu = buildPakHealthNav(role, { pending: 0, alerts: 0 });
+    return menu.flatMap((section) => (
+      section.items?.flatMap((item) => (
+        item.url ? [{ name: item.name ?? '', url: item.url, path: section.heading ?? 'Page' }] : []
+      )) ?? []
+    ));
+  }, [role]);
 
-    items.forEach((item) => {
-      const currentPath = parentPath
-        ? `${parentPath} → ${item.name}`
-        : item.name;
-
-      // If match found
-      if (
-        item.name &&
-        item.url &&
-        item.name.toLowerCase().includes(q.toLowerCase())
-      ) {
-        results.push({
-          name: item.name,
-          url: item.url,
-          path: currentPath,
-          icon: item.icon,
-        });
-      }
-
-      // Search deeper children
-      if (item.items) {
-        results = [...results, ...searchItems(item.items, q, currentPath)];
-      }
-    });
-
-    return results;
-  };
-
-  // Memoize filtered results
-  const results = useMemo(() => {
-    if (!query.trim()) return [];
-    return searchItems(SidebarContent, query);
-  }, [query]);
+  const needle = query.trim().toLowerCase();
+  const pageHits = needle
+    ? pages.filter((item) => item.name.toLowerCase().includes(needle))
+    : [];
+  const people = role === 'doctor' && needle
+    ? patients.filter((patient) => `${patient.name} ${patient.cnic}`.toLowerCase().includes(needle))
+    : [];
+  const emergency = role === 'paramedic' && needle
+    ? patients.filter((patient) => patient.cnic.replace(/-/g, '').includes(needle.replace(/[^0-9]/g, '')) || patient.name.toLowerCase().includes(needle))
+    : [];
 
   return (
     <div className="relative w-full">
-      <div className="flex items-center relative w-xs mx-auto ">
-        <SearchIcon size={16}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-        />
+      <div className="relative mx-auto flex w-full max-w-xs items-center">
+        <SearchIcon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search...."
+          placeholder="Search pages or patients"
           className="rounded-lg pl-10!"
-          required
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Search PakHealth"
         />
       </div>
-      <div
-        className={`absolute w-full bg-card rounded-md top-11 z-10 start-0 shadow-md border border-border ${Boolean(query) ? "block" : "hidden"
-          }`}
-      >
-        <SimpleBar className="h-72 p-4 custom-scroll">
-          {Boolean(results.length) ? (
-            results.map((item, i) => (
+      {needle && (
+        <div className="absolute start-0 top-11 z-10 w-full rounded-md border border-border bg-card shadow-md">
+          <div className="max-h-72 space-y-1 overflow-auto p-2">
+            {pageHits.length === 0 && people.length === 0 && emergency.length === 0 && (
+              <p className="p-2 text-sm text-muted-foreground">Nothing matched.</p>
+            )}
+            {pageHits.map((item) => (
               <Link
-                key={i}
+                key={item.url}
                 to={item.url}
-                onClick={() => setQuery("")}
-                className="  p-2 mb-1.5 last:mb-0 flex items-center bg-input/30 gap-2 text-sm font-medium rounded-md hover:bg-primary/5 hover:text-primary w-full overflow-hidden"
+                onClick={() => setQuery('')}
+                className="block rounded-md px-2 py-2 text-sm hover:bg-primary/5"
               >
-                <div className="flex items-center">
-                  <Component width={18} height={18} />
-                  <div className="ps-3">
-                    <h5 className="mb-1 text-sm group-hover/link:text-primary">
-                      {item.name}
-                    </h5>
-                    <span className="text-xs block  truncate max-w-60">
-                      {item.url}
-                    </span>
-                  </div>
-                </div>
+                <span className="font-medium">{item.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{item.path}</span>
               </Link>
-            ))
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <h1 className="text-medium font-medium ">
-                No Components Found!
-              </h1>
-            </div>
-          )}
-        </SimpleBar>
-      </div>
+            ))}
+            {people.map((patient) => (
+              <Link
+                key={patient.id}
+                to="/doctor/records"
+                onClick={() => {
+                  selectPatient(patient.id);
+                  setQuery('');
+                }}
+                className="block rounded-md px-2 py-2 text-sm hover:bg-primary/5"
+              >
+                <span className="font-medium">{patient.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{patient.cnic}</span>
+              </Link>
+            ))}
+            {emergency.map((patient) => (
+              <Link
+                key={patient.id}
+                to={`/emergency/card?cnic=${encodeURIComponent(patient.cnic)}`}
+                onClick={() => setQuery('')}
+                className="block rounded-md px-2 py-2 text-sm hover:bg-primary/5"
+              >
+                <span className="font-medium">{patient.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">Emergency card · {patient.cnic}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

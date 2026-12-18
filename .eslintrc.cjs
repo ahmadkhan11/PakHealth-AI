@@ -15,4 +15,21 @@ module.exports = {
       { allowConstantExport: true },
     ],
   },
+  overrides: [
+    {
+      // shadcn primitives and the template contexts intentionally export
+      // variants, hooks, or context objects beside a component.
+      files: [
+        'src/components/ui/**/*.{ts,tsx}',
+        'src/components/tables/data-table/DataTable.tsx',
+        'src/context/blog-context/**/*.{ts,tsx}',
+        'src/context/notes-context/**/*.{ts,tsx}',
+        'src/context/ticket-context/**/*.{ts,tsx}',
+        'src/context/shadcntheme/**/*.{ts,tsx}',
+      ],
+      rules: {
+        'react-refresh/only-export-components': 'off',
+      },
+    },
+  ],
 }
