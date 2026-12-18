@@ -59,7 +59,7 @@ const AuthLogin = () => {
 
         <div className="text-center flex flex-col gap-1">
           <p className="text-2xl font-medium text-foreground">
-            Welcome to ShadcnDashboard
+            Welcome to PakHealth AI
           </p>
           <p className="text-sm font-normal text-muted-foreground">
             Login to your account now

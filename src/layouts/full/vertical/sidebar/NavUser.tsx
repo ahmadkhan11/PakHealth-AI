@@ -7,12 +7,12 @@ export function NavUser() {
     const navItems = [
         {
             title: "Help Center",
-            url: "https://demos.shadcndashboard.dev/theme-pages/faq",
+            url: "https://github.com/ahmadkhan11/PakHealth-AI",
             icon: LifeBuoy,
         },
         {
             title: "Documentation",
-            url: "https://shadcndashboard.dev/docs",
+            url: "https://github.com/ahmadkhan11/PakHealth-AI",
             icon: BookOpen,
         },
     ]

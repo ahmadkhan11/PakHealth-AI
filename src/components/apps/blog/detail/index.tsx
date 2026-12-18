@@ -75,7 +75,7 @@ const BlogDetailData = () => {
               <div className="overflow-hidden h-[450px]">
                 <img
                   src={post?.coverImg || ""}
-                  alt="shadcn-admin"
+                  alt="PakHealth AI"
                   className="w-full h-full object-cover object-center"
                 />
               </div>

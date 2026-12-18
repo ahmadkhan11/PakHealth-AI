@@ -266,7 +266,7 @@ const SidebarContent: MenuItem[] = [
     heading: "FORM ELEMENTS",
     items: [
       {
-        name: "Shadcn Forms",
+        name: "Forms",
         id: uniqueId(),
         icon: Banknote,
         items: [
@@ -702,7 +702,7 @@ const SidebarContent: MenuItem[] = [
     heading: "TABLES",
     items: [
       {
-        name: "Shadcn Tables",
+        name: "Tables",
         id: uniqueId(),
         icon: Table,
         items: [
@@ -889,7 +889,7 @@ const SidebarContent: MenuItem[] = [
       //   ],
       // },
        {
-        name: "Shadcn Charts",
+        name: "Charts",
         id: uniqueId(),
         icon: BarChart3,
         items: [

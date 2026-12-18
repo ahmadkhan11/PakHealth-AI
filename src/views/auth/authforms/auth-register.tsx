@@ -52,7 +52,7 @@ const AuthRegister = () => {
 
         <div className="text-center flex flex-col gap-1">
           <p className="text-2xl font-medium text-foreground">
-            Welcome to ShadcnDashboard
+            Welcome to PakHealth AI
           </p>
           <p className="text-sm font-normal text-muted-foreground">
             Sign up to your account now

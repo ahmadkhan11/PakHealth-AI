@@ -6,7 +6,7 @@ This file provides essential information for AI coding agents working on this pr
 
 ## Project Overview
 
-**Shadcn Dashboard Free** is a client-side admin dashboard SPA built with:
+**PakHealth AI** is a client-side clinical demo SPA built with:
 
 - **Framework**: Vite 8 + React 19 (no server framework — pure client-side SPA)
 - **Language**: TypeScript, compiled with `tsc` before every build

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This is a Vite + React 19 + TypeScript admin dashboard ("shadcn-dashboard-free"), styled with Tailwind CSS v4 and Base UI primitives. It is a client-side SPA (no server framework) using `react-router` for routing, deployed as a static build (Netlify via `netlify.toml`, or Docker via `Dockerfile` + nginx).
+This is PakHealth AI, a Vite + React 19 + TypeScript clinical demo, styled with Tailwind CSS v4 and Base UI primitives. It is a client-side SPA (no server framework) using `react-router` for routing, deployed as a static build (Netlify via `netlify.toml`, or Docker via `Dockerfile` + nginx).
 
 ## Stack
 

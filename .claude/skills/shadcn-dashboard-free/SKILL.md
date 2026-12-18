@@ -1,10 +1,10 @@
 ---
 name: shadcn-dashboard-free
 description: |
-  Guide for building pages, features, tables, forms, mock data, and navigation in this Vite + React 19 shadcn admin dashboard SPA. Use this skill whenever the user wants to add a new page/view, wire up mock API data, build a data table, add a form, add a route, configure the sidebar, add charts, or work with this dashboard's existing conventions. Also triggers when the user asks about icon usage or theming (dark/light). Even if the user doesn't say "dashboard" explicitly — if they're adding UI, pages, or features to this project, use this skill.
+  Guide for building pages, features, tables, forms, mock data, and navigation in this Vite + React 19 PakHealth AI SPA. Use this skill whenever the user wants to add a new page/view, wire up mock API data, build a data table, add a form, add a route, configure the sidebar, add charts, or work with this dashboard's existing conventions. Also triggers when the user asks about icon usage or theming (dark/light). Even if the user doesn't say "dashboard" explicitly — if they're adding UI, pages, or features to this project, use this skill.
 ---
 
-# Shadcn Dashboard Free Development Guide
+# PakHealth AI Development Guide
 
 This skill encodes the exact patterns and conventions used in this Vite + React 19 client-side admin dashboard SPA. Following these patterns keeps new code consistent with the existing codebase. See [AGENTS.md](../../../AGENTS.md) for the fuller reference this skill is derived from.
 

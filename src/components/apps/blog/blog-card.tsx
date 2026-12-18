@@ -35,7 +35,7 @@ const BlogCard = ({ post }: Btype) => {
               <div className="overflow-hidden! h-[240px]">
                 <img
                   src={coverImg || ""}
-                  alt="shadcn-admin"
+                  alt="PakHealth AI"
                   className="w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-[1.09] overflow-hidden!"
                 />
               </div>

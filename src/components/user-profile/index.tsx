@@ -42,8 +42,8 @@ const UserProfile = () => {
     phone: '(347) 528-1947',
     position: 'Team Leader',
     facebook: 'https://www.facebook.com/wrappixel',
-    twitter: 'https://x.com/shadcndashboard',
-    github: 'https://github.com/shadcndashboard',
+    twitter: 'https://github.com/ahmadkhan11/PakHealth-AI',
+    github: 'https://github.com/ahmadkhan11/PakHealth-AI',
     dribbble: 'https://dribbble.com/wrappixel',
   })
 
@@ -82,10 +82,10 @@ const UserProfile = () => {
       icon: 'streamline-logos:facebook-logo-2-solid',
     },
     {
-      href: 'https://x.com/shadcndashboard',
+      href: 'https://github.com/ahmadkhan11/PakHealth-AI',
       icon: 'streamline-logos:x-twitter-logo-solid',
     },
-    { href: 'https://github.com/shadcndashboard', icon: 'ion:logo-github' },
+    { href: 'https://github.com/ahmadkhan11/PakHealth-AI', icon: 'ion:logo-github' },
     {
       href: 'https://dribbble.com/wrappixel',
       icon: 'streamline-flex:dribble-logo-remix',

@@ -18,7 +18,7 @@ const BuyNowCard = () => {
 
             {/* TITLE + SUBTEXT */}
             <div className="text-center">
-                <h5 className="text-xl font-semibold">Grab ShadcnAdmin</h5>
+                <h5 className="text-xl font-semibold">PakHealth AI</h5>
                 <p className="text-sm text-muted-foreground">Customize your dashboard</p>
             </div>
 
