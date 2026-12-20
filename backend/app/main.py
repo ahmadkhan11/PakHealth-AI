@@ -42,7 +42,7 @@ def _validation_message(error: dict) -> str:
     field = loc[-1] if loc else "field"
     error_type = str(error.get("type") or "")
     if field == "password" and error_type in {"too_short", "string_too_short"}:
-        return "Password must be at least 10 characters."
+        return "At least 10 characters required."
     if field == "cnic":
         return "Enter a CNIC in the form 12345-1234567-1."
     if field == "email":

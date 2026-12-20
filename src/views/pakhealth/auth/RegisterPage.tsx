@@ -29,7 +29,7 @@ export default function RegisterPage() {
     <AuthShell
       title={backend ? 'Create a patient account' : 'Create a demo account'}
       subtitle={backend
-        ? 'Create a patient account. Password must be at least 10 characters. Doctor and paramedic accounts are issued separately.'
+        ? 'Create a patient account. At least 10 characters required. Doctor and paramedic accounts are issued separately.'
         : 'Registration stays in this browser. The next step asks for the demonstration code 123456.'}
       footer={<p className="text-sm text-muted-foreground">Already registered? <Link className="text-primary" to="/auth/login">Sign in</Link></p>}
     >
@@ -93,8 +93,8 @@ export default function RegisterPage() {
         )}
         <div className="space-y-1.5">
           <Label htmlFor="register-password">Password</Label>
-          <Input id="register-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={backend ? 10 : undefined} required />
-          {backend && <p className="text-xs text-muted-foreground">Use at least 10 characters.</p>}
+          <Input id="register-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          {backend && <p className="text-xs text-muted-foreground">At least 10 characters required.</p>}
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" className="w-full" size="lg">{backend ? 'Create patient account' : 'Continue to verification'}</Button>

@@ -359,7 +359,7 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
         return { ok: false as const, message: 'CNIC is required for backend patient registration.' };
       }
       if (input.password.length < 10) {
-        return { ok: false as const, message: 'Backend registration requires a password of at least 10 characters.' };
+        return { ok: false as const, message: 'At least 10 characters required.' };
       }
       setBusy(true);
       try {

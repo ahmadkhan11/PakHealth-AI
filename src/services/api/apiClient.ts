@@ -47,7 +47,7 @@ function detailMessage(detail: unknown, fallback: string) {
           const field = loc[loc.length - 1];
           const type = String((item as { type?: unknown }).type ?? '');
           if (field === 'password' && (type === 'too_short' || type === 'string_too_short')) {
-            return 'Password must be at least 10 characters.';
+            return 'At least 10 characters required.';
           }
           return String((item as { msg: unknown }).msg);
         }

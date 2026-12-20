@@ -21,4 +21,4 @@ def test_short_password_returns_clear_registration_error():
         },
     )
     assert response.status_code == 422
-    assert response.json()["detail"] == "Password must be at least 10 characters."
+    assert response.json()["detail"] == "At least 10 characters required."
