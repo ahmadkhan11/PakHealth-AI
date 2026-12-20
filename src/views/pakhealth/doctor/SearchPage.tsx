@@ -5,13 +5,17 @@ import { Input } from 'src/components/ui/input';
 import { Label } from 'src/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'src/components/ui/table';
 import { EmptyState, PageHeader } from 'src/components/pakhealth/chrome';
-import { useAccessControl, usePatient } from 'src/context/pakhealth/hooks';
+import { useAccessControl, useMedicalRecords, usePatient } from 'src/context/pakhealth/hooks';
+import { isBackendMode } from 'src/config/env';
 
 export default function PatientSearchPage() {
   const navigate = useNavigate();
   const { patients, selectPatient } = usePatient();
   const { access } = useAccessControl();
+  const { loadDoctorPatient } = useMedicalRecords();
   const [query, setQuery] = useState('');
+  const [lookupError, setLookupError] = useState('');
+  const backend = isBackendMode();
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -29,14 +33,40 @@ export default function PatientSearchPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Patient search"
-        title="Find a demonstration chart"
-        description="Search by name, dummy CNIC, city, blood group, or a condition you are allowed to see."
+        title={backend ? 'Open a patient chart by ID' : 'Find a demonstration chart'}
+        description={backend
+          ? 'The backend has no patient directory or CNIC search. Enter the patient UUID. Specific History still requires active consent.'
+          : 'Search by name, dummy CNIC, city, blood group, or a condition you are allowed to see.'}
       />
+      {backend ? (
+        <form
+          className="max-w-xl space-y-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setLookupError('');
+            const result = await loadDoctorPatient(query.trim());
+            if (!result.ok) {
+              setLookupError(result.message);
+              return;
+            }
+            selectPatient(query.trim());
+            navigate('/doctor/records');
+          }}
+        >
+          <div className="space-y-1">
+            <Label htmlFor="patient-search">Patient ID</Label>
+            <Input id="patient-search" value={query} placeholder="Patient UUID" onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          {lookupError && <p className="text-sm text-destructive">{lookupError}</p>}
+          <Button type="submit">Open record</Button>
+        </form>
+      ) : (
       <div className="max-w-xl space-y-1">
         <Label htmlFor="patient-search">Search</Label>
         <Input id="patient-search" value={query} placeholder="Name or CNIC" onChange={(event) => setQuery(event.target.value)} />
       </div>
-      {rows.length === 0 ? (
+      )}
+      {!backend && (rows.length === 0 ? (
         <EmptyState title="No patient matched" body="Try Ayesha, Hassan, Fatima, or a dummy CNIC such as 35202-1234567-1." />
       ) : (
         <div className="rounded-xl border bg-card">
@@ -79,7 +109,7 @@ export default function PatientSearchPage() {
             </TableBody>
           </Table>
         </div>
-      )}
+      ))}
     </div>
   );
 }

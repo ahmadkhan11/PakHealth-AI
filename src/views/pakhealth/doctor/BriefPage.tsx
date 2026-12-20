@@ -12,6 +12,7 @@ import { copyText } from 'src/utils/pakhealth/clipboard';
 import { escapeHtml, formatDateTime } from 'src/utils/pakhealth/format';
 import { briefHiddenFromDoctor } from 'src/utils/pakhealth/privacy';
 import { printHtmlDocument } from 'src/utils/pakhealth/print';
+import { isBackendMode } from 'src/config/env';
 
 export default function BriefPage() {
   const { busy, settings } = useAuth();
@@ -23,6 +24,7 @@ export default function BriefPage() {
     ? stored
     : undefined;
   const withheld = Boolean(stored && !brief);
+  const backend = isBackendMode();
 
   function exportPdf() {
     if (!brief || !activePatient) return;
@@ -46,7 +48,9 @@ export default function BriefPage() {
       <PageHeader
         eyebrow="30-second doctor brief"
         title="A template summary for the visit"
-        description="Generate fills a fixed three-part template with this chart's dummy data. Regenerate cycles the wording. Nothing is sent to an AI service."
+        description={backend
+          ? 'POST /api/ai/summarize-history is limited to the signed-in patient. This doctor screen cannot call that endpoint.'
+          : 'Generate fills a fixed three-part template with this chart\'s dummy data. Regenerate cycles the wording. Nothing is sent to an AI service.'}
         actions={activePatient && (
           <div className="space-y-1">
             <Label htmlFor="brief-patient" className="sr-only">Patient</Label>
@@ -56,7 +60,11 @@ export default function BriefPage() {
           </div>
         )}
       />
-      <DemoNotice>Simulated clinical summary. Not a diagnosis and not a substitute for reading the chart.</DemoNotice>
+      <DemoNotice>
+        {backend
+          ? 'Doctor brief generation is blocked in backend mode because the summarisation API is patient-only and does not load records by patient ID.'
+          : 'Simulated clinical summary. Not a diagnosis and not a substitute for reading the chart.'}
+      </DemoNotice>
       {!activePatient ? (
         <EmptyState title="Select a patient" body="The doctor demo needs a chart before it can fill the brief." />
       ) : (

@@ -35,7 +35,9 @@ export function layerLabel(layer: RecordLayer) {
 }
 
 export function statusLabel(status: VerificationStatus) {
-  return status === 'verified' ? 'Verified' : 'Pending';
+  if (status === 'verified') return 'Verified';
+  if (status === 'rejected') return 'Rejected';
+  return 'Pending';
 }
 
 export function severityLabel(severity: Severity) {

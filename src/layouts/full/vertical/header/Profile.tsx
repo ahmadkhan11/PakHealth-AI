@@ -13,6 +13,7 @@ import { useAuth } from 'src/context/pakhealth/hooks';
 import type { Role } from 'src/types/pakhealth';
 import { homeFor } from 'src/utils/pakhealth/format';
 import { ROLE_LABEL } from 'src/utils/pakhealth/labels';
+import { isBackendMode } from 'src/config/env';
 
 const ROLES: Role[] = ['patient', 'doctor', 'paramedic'];
 
@@ -52,21 +53,28 @@ export default function ProfileSheet() {
             </p>
           </div>
         </div>
-        <div className="mt-6 space-y-2 border-t px-6 py-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demonstrate a role</p>
-          {ROLES.map((role) => (
-            <Button
-              key={role}
-              type="button"
-              variant={session?.role === role ? 'default' : 'outline'}
-              className="w-full justify-start"
-              onClick={() => choose(role)}
-            >
-              <UserRound />
-              {ROLE_LABEL[role]}
-            </Button>
-          ))}
-        </div>
+        {!isBackendMode() && (
+          <div className="mt-6 space-y-2 border-t px-6 py-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demonstrate a role</p>
+            {ROLES.map((role) => (
+              <Button
+                key={role}
+                type="button"
+                variant={session?.role === role ? 'default' : 'outline'}
+                className="w-full justify-start"
+                onClick={() => choose(role)}
+              >
+                <UserRound />
+                {ROLE_LABEL[role]}
+              </Button>
+            ))}
+          </div>
+        )}
+        {isBackendMode() && (
+          <p className="mt-6 border-t px-6 py-4 text-sm text-muted-foreground">
+            Backend mode uses the role stored on the signed-in profile. Role switching is disabled.
+          </p>
+        )}
         <div className="space-y-2 px-6">
           <Button type="button" variant="outline" className="w-full justify-start" onClick={() => navigate('/settings')}>
             <Settings />

@@ -47,7 +47,6 @@ const SolarIcon = Loadable(lazy(() => import('../views/icons/iconify')));
 
 const patient = ['patient'] as const;
 const doctor = ['doctor'] as const;
-const paramedic = ['paramedic'] as const;
 const everyone = ['patient', 'doctor', 'paramedic'] as const;
 
 const Router = [
@@ -72,9 +71,9 @@ const Router = [
           { path: 'doctor/safety', element: <RoleGuard allow={[...doctor]}><SafetyPage /></RoleGuard> },
           { path: 'doctor/brief', element: <RoleGuard allow={[...doctor]}><BriefPage /></RoleGuard> },
           { path: 'settings', element: <RoleGuard allow={[...everyone]}><SettingsPage /></RoleGuard> },
-          { path: 'emergency', element: <RoleGuard allow={[...paramedic]}><EmergencyHome /></RoleGuard> },
-          { path: 'emergency/lookup', element: <RoleGuard allow={[...paramedic]}><EmergencyLookup /></RoleGuard> },
-          { path: 'emergency/card', element: <RoleGuard allow={[...paramedic]}><EmergencyCard /></RoleGuard> },
+          { path: 'emergency', element: <RoleGuard allow={['paramedic', 'doctor']}><EmergencyHome /></RoleGuard> },
+          { path: 'emergency/lookup', element: <RoleGuard allow={['paramedic', 'doctor']}><EmergencyLookup /></RoleGuard> },
+          { path: 'emergency/card', element: <RoleGuard allow={['paramedic', 'doctor']}><EmergencyCard /></RoleGuard> },
 
           { path: 'dashboards/modern', element: <ModernDashboard /> },
           { path: 'apps/blog/post', element: <Blog /> },

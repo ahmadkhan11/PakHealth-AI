@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Languages, Square, Volume2 } from 'lucide-react';
 import { Button } from 'src/components/ui/button';
-import { useAuth } from 'src/context/pakhealth/hooks';
+import { useAuth, useMedicalRecords } from 'src/context/pakhealth/hooks';
 import { explainInRomanUrdu } from 'src/services/pakhealth/mockExplainerService';
+import { isBackendMode } from 'src/config/env';
 import type { ExplainContext, ExplainTopic } from 'src/types/pakhealth';
 import { speakText, stopSpeaking } from 'src/utils/pakhealth/speech';
 
@@ -15,7 +16,8 @@ export function ExplainButton({
   context?: ExplainContext;
   label?: string;
 }) {
-  const { settings } = useAuth();
+  const { settings, session } = useAuth();
+  const { explainWithAssistant } = useMedicalRecords();
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -25,6 +27,17 @@ export function ExplainButton({
     setLoading(true);
     setError('');
     try {
+      if (isBackendMode()) {
+        if (session?.role !== 'patient') {
+          throw new Error('The backend assistant is limited to the signed-in patient.');
+        }
+        const result = await explainWithAssistant(
+          `Explain this in Roman Urdu using only the supplied records. Topic: ${topic}. Context: ${JSON.stringify(context ?? {})}. Do not invent medical facts.`,
+        );
+        if (!result.ok) throw new Error(result.message);
+        setText(result.data);
+        return;
+      }
       const line = await explainInRomanUrdu(topic, context);
       setText(line);
     } catch (caught) {
@@ -45,7 +58,9 @@ export function ExplainButton({
         <div className="rounded-lg border bg-accent/50 p-3 text-sm leading-relaxed">
           <p>{text}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Simulated Roman Urdu from a predefined template. It is not a translation model and not medical advice.
+            {isBackendMode()
+              ? 'Assistant response for a synthetic-record demonstration. It is not medical advice.'
+              : 'Simulated Roman Urdu from a predefined template. It is not a translation model and not medical advice.'}
           </p>
           {settings.audioReadout && (
             <div className="mt-2">

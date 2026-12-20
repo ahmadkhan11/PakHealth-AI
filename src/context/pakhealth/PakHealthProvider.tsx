@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { isBackendMode } from 'src/config/env';
 import { DEMO_ACCOUNTS, DEMO_OTP } from 'src/data/pakhealth/accounts';
 import { createRegisteredPatient } from 'src/data/pakhealth/patients';
-import { createSeedState } from 'src/data/pakhealth/seed';
+import { createBackendState, createSeedState } from 'src/data/pakhealth/seed';
 import { buildDoctorBrief } from 'src/services/pakhealth/mockDoctorBriefService';
 import {
   accountByRole,
@@ -12,6 +13,34 @@ import {
 } from 'src/services/pakhealth/mockAuthService';
 import { draftFromExtraction, extractDocument } from 'src/services/pakhealth/mockScannerService';
 import { delay } from 'src/services/pakhealth/delay';
+import { errorMessage, setUnauthorizedHandler } from 'src/services/api/apiClient';
+import { getCurrentUser, login as backendLogin, logout as backendLogout, requestPasswordReset } from 'src/services/api/authApi';
+import { registerPatient } from 'src/services/api/patientApi';
+import { grantConsent, revokeConsent } from 'src/services/api/patientApi';
+import {
+  createMyMedicalRecord,
+  createPatientMedicalRecord,
+  rejectMedicalRecord,
+  verifyMedicalRecord,
+} from 'src/services/api/medicalRecordsApi';
+import { extractReport, reviewReport } from 'src/services/api/scannerApi';
+import { detectAlerts, evaluateMySafety, evaluatePatientSafety } from 'src/services/api/clinicalSafetyApi';
+import { summarizeHistory } from 'src/services/api/doctorBriefApi';
+import { askAssistant } from 'src/services/api/assistantApi';
+import { consumeEmergencyToken as consumeBackendEmergencyToken, createEmergencyToken } from 'src/services/api/emergencyApi';
+import {
+  alertsFromBackend,
+  alertsFromSafetyEngine,
+  briefFromSummary,
+  draftFromBackendExtraction,
+  mapMedicalRecord,
+  observationsFromLabs,
+  sessionFromBackendUser,
+  toSyntheticRecords,
+} from 'src/services/api/adapters';
+import { loadDoctorChart, loadDoctorPendingQueue, loadPatientChart } from 'src/services/api/backendData';
+import { clearBackendSession, readBackendSession, writeBackendSession } from 'src/services/api/tokenStore';
+import type { BackendLabResult, BackendAllergy } from 'src/services/api/types';
 import type { MedicalRecord, PakState, RecordInput, SafetyAlert, ScanDraft, Session } from 'src/types/pakhealth';
 import { nowISO, uid } from 'src/utils/pakhealth/format';
 import { alertHiddenFromDoctor, redactGeneralMention } from 'src/utils/pakhealth/privacy';
@@ -44,6 +73,7 @@ function readTabSession(): Session | null {
 }
 
 function loadInitial(): PakState {
+  if (isBackendMode()) return createBackendState();
   const seed = createSeedState();
   try {
     const saved = readState();
@@ -126,14 +156,132 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const stateRef = useRef(state);
   const verifiedLocks = useRef(new Set<string>());
+  const backendLabs = useRef<BackendLabResult[]>([]);
+  const backendAllergies = useRef<BackendAllergy[]>([]);
   stateRef.current = state;
 
   useEffect(() => {
+    if (isBackendMode()) return;
     writeState(state);
   }, [state]);
 
+  const applyChart = useCallback((chart: Awaited<ReturnType<typeof loadPatientChart>>, session: Session) => {
+    backendLabs.current = chart.labs;
+    backendAllergies.current = chart.allergies;
+    setState((current) => ({
+      ...current,
+      session: { ...session, patientId: session.role === 'patient' ? chart.patient.id : session.patientId },
+      patients: [chart.patient, ...current.patients.filter((item) => item.id !== chart.patient.id)],
+      selectedPatientId: chart.patient.id,
+      records: [
+        ...chart.records,
+        ...current.records.filter((item) => item.patientId !== chart.patient.id),
+      ],
+      access: { ...current.access, [chart.patient.id]: chart.specificHistoryVisible },
+    }));
+  }, []);
+
+  const refreshBackendChart = useCallback(async (session: Session) => {
+    if (session.role === 'patient') {
+      const chart = await loadPatientChart(session.name);
+      applyChart(chart, session);
+      return chart;
+    }
+    return null;
+  }, [applyChart]);
+
+  useEffect(() => {
+    if (!isBackendMode()) return undefined;
+    setUnauthorizedHandler(() => {
+      clearBackendSession();
+      setState((current) => ({ ...createBackendState(), settings: current.settings }));
+    });
+    const stored = readBackendSession();
+    if (!stored) return () => setUnauthorizedHandler(null);
+    let live = true;
+    setBusy(true);
+    void (async () => {
+      try {
+        const me = await getCurrentUser();
+        const session = sessionFromBackendUser({ ...me.user, email: stored.user.email });
+        if (!live || !session) {
+          clearBackendSession();
+          return;
+        }
+        setState((current) => ({ ...current, session }));
+        if (session.role === 'patient') await refreshBackendChart(session);
+        if (session.role === 'doctor') {
+          const pending = await loadDoctorPendingQueue();
+          setState((current) => ({
+            ...current,
+            records: [
+              ...pending,
+              ...current.records.filter((item) => !pending.some((row) => row.id === item.id)),
+            ],
+          }));
+        }
+      } catch {
+        if (live) {
+          clearBackendSession();
+          setState((current) => ({ ...current, session: null }));
+        }
+      } finally {
+        if (live) setBusy(false);
+      }
+    })();
+    return () => {
+      live = false;
+      setUnauthorizedHandler(null);
+    };
+  }, [refreshBackendChart]);
+
   const login = useCallback(async (email: string, password: string, remember: boolean) => {
     setBusy(true);
+    if (isBackendMode()) {
+      try {
+        const auth = await backendLogin({ email, password });
+        const session = sessionFromBackendUser(auth.user);
+        if (!session) {
+          clearBackendSession();
+          setBusy(false);
+          return { ok: false as const, message: `The backend role "${auth.user.role}" is not supported by this dashboard.` };
+        }
+        writeBackendSession({
+          accessToken: auth.access_token,
+          refreshToken: auth.refresh_token,
+          tokenType: auth.token_type,
+          expiresAt: Date.now() + Math.max(auth.expires_in - 30, 30) * 1000,
+          remember,
+          user: auth.user,
+        });
+        const me = await getCurrentUser();
+        const confirmed = sessionFromBackendUser({ ...me.user, email: auth.user.email }) ?? session;
+        setState((current) => ({
+          ...current,
+          session: confirmed,
+          settings: { ...current.settings, rememberSession: remember },
+        }));
+        if (confirmed.role === 'patient') {
+          const chart = await refreshBackendChart(confirmed);
+          setBusy(false);
+          toast.success(`Welcome, ${confirmed.name}`);
+          return {
+            ok: true as const,
+            session: { ...confirmed, patientId: chart?.patient.id },
+          };
+        }
+        if (confirmed.role === 'doctor') {
+          const pending = await loadDoctorPendingQueue();
+          setState((current) => ({ ...current, records: pending }));
+        }
+        setBusy(false);
+        toast.success(`Welcome, ${confirmed.name}`);
+        return { ok: true as const, session: confirmed };
+      } catch (error) {
+        setBusy(false);
+        return { ok: false as const, message: errorMessage(error, 'Sign-in failed.') };
+      }
+    }
     const result = await loginWithPassword(email, password, stateRef.current);
     setBusy(false);
     if (!result.ok) return result;
@@ -149,14 +297,28 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     }));
     toast.success(`Welcome, ${result.session.name}`);
     return result;
-  }, []);
+  }, [refreshBackendChart]);
 
   const logout = useCallback(() => {
+    if (isBackendMode()) {
+      void backendLogout().catch(() => undefined).finally(() => {
+        clearBackendSession();
+        backendLabs.current = [];
+        backendAllergies.current = [];
+        setState((current) => ({ ...createBackendState(), settings: current.settings }));
+        toast.success('Signed out. Local session data was cleared. Server token revocation depends on the backend logout response.');
+      });
+      return;
+    }
     setState((current) => ({ ...current, session: null }));
     toast.success('Signed out of the demo');
   }, []);
 
   const switchRole = useCallback((role: Parameters<typeof accountByRole>[0]) => {
+    if (isBackendMode()) {
+      toast.error('Backend mode uses the signed-in account role. Role switching is disabled.');
+      return;
+    }
     const account = accountByRole(role);
     setState((current) => ({
       ...current,
@@ -166,6 +328,50 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
+    if (isBackendMode()) {
+      if (input.role !== 'patient') {
+        return { ok: false as const, message: 'The backend currently registers patient accounts only. Doctor and paramedic accounts must be created in Supabase.' };
+      }
+      if (!input.cnic?.trim()) {
+        return { ok: false as const, message: 'CNIC is required for backend patient registration.' };
+      }
+      if (input.password.length < 10) {
+        return { ok: false as const, message: 'Backend registration requires a password of at least 10 characters.' };
+      }
+      setBusy(true);
+      try {
+        await registerPatient({
+          full_name: input.name.trim(),
+          email: input.email.trim().toLowerCase(),
+          password: input.password,
+          cnic: input.cnic.trim(),
+          blood_group: (input.bloodGroup as 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | undefined) ?? null,
+          date_of_birth: input.dateOfBirth || null,
+        });
+        const auth = await backendLogin({ email: input.email.trim().toLowerCase(), password: input.password });
+        const session = sessionFromBackendUser(auth.user);
+        if (!session) {
+          setBusy(false);
+          return { ok: false as const, message: 'Registration succeeded, but the account role is not supported by this dashboard.' };
+        }
+        writeBackendSession({
+          accessToken: auth.access_token,
+          refreshToken: auth.refresh_token,
+          tokenType: auth.token_type,
+          expiresAt: Date.now() + Math.max(auth.expires_in - 30, 30) * 1000,
+          remember: true,
+          user: auth.user,
+        });
+        const chart = await loadPatientChart(session.name);
+        applyChart(chart, session);
+        setBusy(false);
+        toast.success('Patient account created');
+        return { ok: true as const, data: null };
+      } catch (error) {
+        setBusy(false);
+        return { ok: false as const, message: errorMessage(error, 'Registration failed.') };
+      }
+    }
     const email = input.email.trim().toLowerCase();
     const name = input.name.trim();
     if (!name || !email || !input.password) {
@@ -190,9 +396,21 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
       },
     }));
     return { ok: true as const, data: null };
-  }, []);
+  }, [applyChart]);
 
   const requestPasswordOtp = useCallback(async (email: string) => {
+    if (isBackendMode()) {
+      setBusy(true);
+      try {
+        const result = await requestPasswordReset(email);
+        setBusy(false);
+        toast.message(result.message);
+        return { ok: true as const, data: null };
+      } catch (error) {
+        setBusy(false);
+        return { ok: false as const, message: errorMessage(error, 'Password reset could not be requested.') };
+      }
+    }
     setBusy(true);
     const result = await requestDemoOtp(email, stateRef.current.users);
     setBusy(false);
@@ -210,6 +428,9 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const verifyOtp = useCallback(async (code: string) => {
+    if (isBackendMode()) {
+      return { ok: false as const, message: 'OTP verification is not part of the current backend authentication contract.' };
+    }
     const pending = stateRef.current.pendingAuth;
     if (!pending) return { ok: false as const, message: 'Request a code before verifying.' };
     if (code.trim() !== pending.code) {
@@ -251,6 +472,9 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetPassword = useCallback(async (password: string) => {
+    if (isBackendMode()) {
+      return { ok: false as const, message: 'Password reset is not available on the current backend.' };
+    }
     const pending = stateRef.current.pendingAuth;
     if (!pending || pending.purpose !== 'reset' || !pending.otpVerified) {
       return { ok: false as const, message: 'Verify the demonstration code before choosing a new password.' };
@@ -294,6 +518,10 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetDemo = useCallback(() => {
+    if (isBackendMode()) {
+      toast.error('Backend mode does not restore demonstration seed data.');
+      return;
+    }
     verifiedLocks.current.clear();
     setState(createSeedState());
     toast.success('Demonstration data restored');
@@ -301,7 +529,17 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
 
   const selectPatient = useCallback((id: string) => {
     setState((current) => ({ ...current, selectedPatientId: id }));
-  }, []);
+    if (isBackendMode() && stateRef.current.session?.role === 'doctor' && id) {
+      void (async () => {
+        try {
+          const chart = await loadDoctorChart(id);
+          applyChart(chart, stateRef.current.session as Session);
+        } catch (error) {
+          toast.error(errorMessage(error, 'The patient chart could not be loaded.'));
+        }
+      })();
+    }
+  }, [applyChart]);
 
   const updateEmergencyContact = useCallback((patientId: string, contact: PakState['patients'][number]['emergencyContact']) => {
     setState((current) => ({
@@ -345,6 +583,42 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     if (!session || session.role === 'paramedic') {
       return { ok: false as const, message: 'This demo role cannot add chart records.' };
     }
+    if (isBackendMode()) {
+      setBusy(true);
+      try {
+        const payload = {
+          history_layer: input.type === 'blood-pressure' || input.type === 'blood-sugar' || input.type === 'seasonal-illness' || input.type === 'fever-flu' || input.type === 'outpatient-visit'
+            ? 'general' as const
+            : 'specific' as const,
+          record_category: input.type,
+          title: input.diagnosis || input.type,
+          description: input.description,
+          record_data: {
+            doctor_name: input.doctorName,
+            facility: input.facility,
+            medicines: input.medicines ?? [],
+            labs: input.labs ?? [],
+          },
+          source_type: 'manual' as const,
+          record_date: input.date,
+        };
+        const created = session.role === 'doctor'
+          ? await createPatientMedicalRecord(input.patientId, payload)
+          : await createMyMedicalRecord(payload);
+        const mapped = mapMedicalRecord(created);
+        setState((current) => ({
+          ...current,
+          records: [mapped, ...current.records.filter((item) => item.id !== mapped.id)],
+        }));
+        if (session.role === 'patient') await refreshBackendChart(session);
+        setBusy(false);
+        toast.success('Record saved as pending verification');
+        return { ok: true as const, data: { alerts: [] } };
+      } catch (error) {
+        setBusy(false);
+        return { ok: false as const, message: errorMessage(error, 'The record could not be saved.') };
+      }
+    }
     setBusy(true);
     await delay(350);
     const safeInput = session.role === 'doctor' ? input : { ...input, verificationStatus: 'pending' as const };
@@ -358,7 +632,7 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     toast.success(safeInput.verificationStatus === 'verified' ? 'Record added to the timeline' : 'Record saved as pending verification');
     announceAlerts(alerts, stateRef.current);
     return { ok: true as const, data: { alerts } };
-  }, []);
+  }, [refreshBackendChart]);
 
   const updateRecord = useCallback((id: string, patch: Partial<MedicalRecord>) => {
     const session = stateRef.current.session;
@@ -385,6 +659,23 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     const session = stateRef.current.session;
     if (session?.role !== 'doctor') {
       return { ok: false as const, message: 'Only the doctor demo can verify and sign.' };
+    }
+    if (isBackendMode()) {
+      setBusy(true);
+      try {
+        const updated = await verifyMedicalRecord(id);
+        const mapped = mapMedicalRecord(updated, backendLabs.current);
+        setState((current) => ({
+          ...current,
+          records: current.records.map((item) => (item.id === id ? mapped : item)),
+        }));
+        setBusy(false);
+        toast.success('Record verified. This is doctor verification, not AI extraction.');
+        return { ok: true as const, data: { alerts: [] } };
+      } catch (error) {
+        setBusy(false);
+        return { ok: false as const, message: errorMessage(error, 'The record could not be verified.') };
+      }
     }
     const lock = `record:${id}`;
     const existing = stateRef.current.records.find((item) => item.id === id);
@@ -414,7 +705,61 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     return { ok: true as const, data: { alerts } };
   }, []);
 
+  const rejectRecord = useCallback(async (id: string, reason?: string) => {
+    const session = stateRef.current.session;
+    if (session?.role !== 'doctor') {
+      return { ok: false as const, message: 'Only a doctor can reject a pending record.' };
+    }
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Record rejection is available in backend mode.' };
+    }
+    setBusy(true);
+    try {
+      const updated = await rejectMedicalRecord(id, reason);
+      const mapped = mapMedicalRecord(updated, backendLabs.current);
+      setState((current) => ({
+        ...current,
+        records: current.records.map((item) => (item.id === id ? mapped : item)),
+      }));
+      toast.success('Record rejected. Patient confirmation is not doctor verification.');
+      return { ok: true as const, data: null };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'The record could not be rejected.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const uploadDraft = useCallback(async (input: { patientId: string; docType: ScanDraft['docType']; file: File }) => {
+    if (isBackendMode()) {
+      const session = stateRef.current.session;
+      if (session?.role !== 'patient') {
+        return { ok: false as const, message: 'The backend extraction endpoint is limited to authenticated patients.' };
+      }
+      const mime = input.file.type === 'image/jpg' ? 'image/jpeg' : input.file.type;
+      if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime)) {
+        return { ok: false as const, message: 'Use a JPG, JPEG, PNG, WebP, or PDF file.' };
+      }
+      if (input.file.size > 15 * 1024 * 1024) {
+        return { ok: false as const, message: 'The backend accepts files up to 15 MB.' };
+      }
+      setBusy(true);
+      try {
+        const dataUrl = await readAsDataUrl(input.file);
+        const extracted = await extractReport(input.file);
+        const draft = draftFromBackendExtraction(session.patientId ?? input.patientId, input.file, dataUrl, extracted);
+        setState((current) => ({
+          ...current,
+          drafts: [draft, ...current.drafts.filter((item) => item.id !== draft.id)],
+        }));
+        toast.success('Extraction draft is ready for patient review. It is not doctor-verified.');
+        return { ok: true as const, data: draft };
+      } catch (error) {
+        return { ok: false as const, message: errorMessage(error, 'Document extraction failed.') };
+      } finally {
+        setBusy(false);
+      }
+    }
     const extension = input.file.name.split('.').pop()?.toLowerCase() ?? '';
     const mime = input.file.type === 'image/jpg'
       ? 'image/jpeg'
@@ -474,8 +819,71 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const confirmDraft = useCallback(async (id: string, edits: Partial<ScanDraft>) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Patient confirmation against the backend is available only in backend mode.' };
+    }
+    const session = stateRef.current.session;
+    if (session?.role !== 'patient') {
+      return { ok: false as const, message: 'Only the patient can confirm an extracted report.' };
+    }
+    const existing = stateRef.current.drafts.find((item) => item.id === id);
+    if (!existing?.backendDraftId) {
+      return { ok: false as const, message: 'That extraction draft is no longer available.' };
+    }
+    const merged = { ...existing, ...edits };
+    setBusy(true);
+    try {
+      const result = await reviewReport({
+        draft_id: existing.backendDraftId,
+        document_type: (merged.documentType as 'lab_report' | 'prescription' | 'discharge_summary' | 'medical_certificate' | 'other' | 'unknown') || 'unknown',
+        patient_name: merged.patientName || null,
+        report_date: merged.reportDate || null,
+        facility_name: merged.facilityName || merged.doctorName || null,
+        history_layer: 'specific',
+        lab_results: merged.labs.map((item) => ({
+          test_name: item.name,
+          result: item.result,
+          unit: item.unit || null,
+          reference_range: item.referenceRange || null,
+          reported_flag: item.abnormal ? 'ABNORMAL' : null,
+        })),
+        medications: (merged.medications?.length ? merged.medications : [{
+          name: merged.medicineName,
+          dosage: merged.dosage,
+          frequency: merged.frequency,
+          duration: merged.duration,
+        }]).filter((item) => item.name.trim().length >= 2).map((item) => ({
+          name: item.name,
+          strength: null,
+          dosage: item.dosage || null,
+          route: null,
+          frequency: item.frequency || null,
+          duration: item.duration || null,
+        })),
+        other_fields: [],
+        uncertain_items: merged.notes ? [merged.notes] : [],
+        patient_confirmed: true,
+      });
+      setState((current) => ({
+        ...current,
+        drafts: current.drafts.map((item) => (item.id === id ? { ...merged, status: 'confirmed' } : item)),
+      }));
+      await refreshBackendChart(session);
+      toast.success(result.message || 'Patient-confirmed report saved as pending verification.');
+      return { ok: true as const, data: { recordId: result.data.medical_record?.id } };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'The report could not be confirmed.') };
+    } finally {
+      setBusy(false);
+    }
+  }, [refreshBackendChart]);
+
   const verifyDraft = useCallback(async (id: string, edits: Partial<ScanDraft>) => {
     const session = stateRef.current.session;
+    if (isBackendMode()) {
+        return { ok: false as const, message: 'Patient confirmation is not doctor verification. A doctor must review the pending record from the verification queue.' };
+    }
     if (session?.role !== 'doctor') {
       return { ok: false as const, message: 'Only the doctor demo can verify and sign.' };
     }
@@ -515,7 +923,168 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     toast.success('Alert marked reviewed in the demo');
   }, []);
 
+  const runBackendAlerts = useCallback(async () => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Backend alert detection is available only in backend mode.' };
+    }
+    const session = stateRef.current.session;
+    if (session?.role !== 'patient' || !session.patientId) {
+      return { ok: false as const, message: 'The current backend alert endpoint is limited to the signed-in patient.' };
+    }
+    const observations = observationsFromLabs(backendLabs.current);
+    if (!observations.length) {
+      return { ok: false as const, message: 'No laboratory results are available to send to detect-alerts.' };
+    }
+    setBusy(true);
+    try {
+      const response = await detectAlerts(observations);
+      const alerts = alertsFromBackend(session.patientId, response);
+      setState((current) => ({ ...current, alerts }));
+      toast.message(response.data.disclaimer);
+      return { ok: true as const, data: { alerts } };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'Alert detection failed.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const explainWithAssistant = useCallback(async (question: string) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'The backend assistant is available only in backend mode.' };
+    }
+    const session = stateRef.current.session;
+    if (session?.role !== 'patient') {
+      return { ok: false as const, message: 'The current assistant endpoint is limited to the signed-in patient.' };
+    }
+    const records = toSyntheticRecords(stateRef.current.records, backendLabs.current, backendAllergies.current);
+    if (!records.length) {
+      return { ok: false as const, message: 'Add at least one record before asking the assistant.' };
+    }
+    setBusy(true);
+    try {
+      const response = await askAssistant(question, records);
+      return { ok: true as const, data: `${response.data.answer}\n\n${response.data.disclaimer}` };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'The assistant request failed.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const loadDoctorPatient = useCallback(async (patientId: string) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Patient UUID lookup is used in backend mode.' };
+    }
+    if (stateRef.current.session?.role !== 'doctor') {
+      return { ok: false as const, message: 'Only a doctor can open a patient chart by ID.' };
+    }
+    setBusy(true);
+    try {
+      const chart = await loadDoctorChart(patientId);
+      applyChart(chart, stateRef.current.session);
+      return { ok: true as const, data: null };
+    } catch (error) {
+      setState((current) => ({
+        ...current,
+        records: current.records.filter((item) => item.patientId !== patientId),
+        access: { ...current.access, [patientId]: false },
+      }));
+      return { ok: false as const, message: errorMessage(error, 'The patient chart could not be loaded.') };
+    } finally {
+      setBusy(false);
+    }
+  }, [applyChart]);
+
+  const issueEmergencyToken = useCallback(async () => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Emergency tokens are issued by the backend in backend mode.' };
+    }
+    if (stateRef.current.session?.role !== 'patient') {
+      return { ok: false as const, message: 'Only the patient can create an emergency token.' };
+    }
+    setBusy(true);
+    try {
+      const created = await createEmergencyToken({ expires_in_minutes: 15 });
+      return {
+        ok: true as const,
+        data: { token: created.emergency_token, tokenId: created.token_id, expiresAt: created.expires_at },
+      };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'The emergency token could not be created.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const consumeEmergencyToken = useCallback(async (token: string) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Backend emergency access is available only in backend mode.' };
+    }
+    const role = stateRef.current.session?.role;
+    if (role !== 'doctor' && role !== 'paramedic') {
+      return { ok: false as const, message: 'Emergency token consumption requires a doctor or paramedic account.' };
+    }
+    setBusy(true);
+    try {
+      const result = await consumeBackendEmergencyToken(token);
+      const conditions = result.critical_conditions ?? [];
+      return {
+        ok: true as const,
+        data: {
+          name: result.patient.full_name,
+          bloodGroup: result.patient.blood_group ?? 'Not recorded',
+          severeAllergies: (result.critical_allergies ?? result.active_allergies.filter((item) => item.severity === 'severe')).map((item) => item.allergen),
+          cardiac: conditions,
+          dialysis: conditions.find((item) => item.toLowerCase().includes('dialysis')) ?? null,
+          emergencyContact: {
+            name: result.emergency_contact?.name || 'Not recorded',
+            relation: result.emergency_contact?.relation || '',
+            phone: result.emergency_contact?.phone || '',
+          },
+        },
+      };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'Emergency access failed.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const runScenario = useCallback(async (scenario: Parameters<typeof commitScenario>[1]) => {
+    if (isBackendMode()) {
+      const session = stateRef.current.session;
+      const patientId = stateRef.current.selectedPatientId;
+      if (session?.role === 'patient' && session.patientId) {
+        setBusy(true);
+        try {
+          const response = await evaluateMySafety();
+          const alerts = alertsFromSafetyEngine(session.patientId, response);
+          setState((current) => ({ ...current, alerts }));
+          toast.message(response.disclaimer);
+          return { ok: true as const, data: { alerts, patientId: session.patientId } };
+        } catch (error) {
+          return { ok: false as const, message: errorMessage(error, 'Safety evaluation failed.') };
+        } finally {
+          setBusy(false);
+        }
+      }
+      if (session?.role !== 'doctor' || !patientId) {
+        return { ok: false as const, message: 'Open a consented patient chart before evaluating backend safety rules.' };
+      }
+      setBusy(true);
+      try {
+        const response = await evaluatePatientSafety(patientId);
+        const alerts = alertsFromSafetyEngine(patientId, response);
+        setState((current) => ({ ...current, alerts }));
+        toast.message(`${response.disclaimer} Scenario buttons request the same live rule engine; they do not inject scripted demo records.`);
+        return { ok: true as const, data: { alerts, patientId } };
+      } catch (error) {
+        return { ok: false as const, message: errorMessage(error, 'Safety evaluation failed.') };
+      } finally {
+        setBusy(false);
+      }
+    }
     if (stateRef.current.session?.role !== 'doctor') {
       return { ok: false as const, message: 'Open the doctor demo to run a safety scenario.' };
     }
@@ -539,6 +1108,30 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     const current = stateRef.current;
     const patient = current.patients.find((item) => item.id === patientId);
     if (!patient) return { ok: false as const, message: 'Choose a patient first.' };
+    if (isBackendMode()) {
+      if (current.session?.role !== 'patient') {
+        return { ok: false as const, message: 'POST /api/ai/summarize-history is limited to the signed-in patient. A doctor brief endpoint is not available.' };
+      }
+      const records = toSyntheticRecords(current.records, backendLabs.current, backendAllergies.current);
+      if (!records.length) {
+        return { ok: false as const, message: 'Add at least one record before requesting a summary.' };
+      }
+      setBusy(true);
+      try {
+        const response = await summarizeHistory(records);
+        const brief = briefFromSummary(patientId, response);
+        setState((latest) => ({
+          ...latest,
+          briefs: { ...latest.briefs, [patientId]: brief },
+        }));
+        toast.success('History summary generated. It was not saved by the backend.');
+        return { ok: true as const, data: brief };
+      } catch (error) {
+        return { ok: false as const, message: errorMessage(error, 'History summarisation failed.') };
+      } finally {
+        setBusy(false);
+      }
+    }
     if (current.session?.role !== 'doctor') {
       return { ok: false as const, message: 'The doctor brief is part of the doctor demo.' };
     }
@@ -571,7 +1164,43 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, lastLookupCnic: cnic }));
   }, []);
 
+  const grantDoctorConsent = useCallback(async (doctorProfileId: string) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Doctor-specific consent is used in backend mode.' };
+    }
+    setBusy(true);
+    try {
+      await grantConsent(doctorProfileId.trim());
+      toast.success('Specific History access granted to that doctor.');
+      return { ok: true as const, data: null };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'Consent could not be granted.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const revokeDoctorConsent = useCallback(async (doctorProfileId: string) => {
+    if (!isBackendMode()) {
+      return { ok: false as const, message: 'Doctor-specific consent is used in backend mode.' };
+    }
+    setBusy(true);
+    try {
+      await revokeConsent(doctorProfileId.trim());
+      toast.success('Specific History access revoked for that doctor.');
+      return { ok: true as const, data: null };
+    } catch (error) {
+      return { ok: false as const, message: errorMessage(error, 'Consent could not be revoked.') };
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const setSpecificAccess = useCallback((patientId: string, allowed: boolean) => {
+    if (isBackendMode()) {
+      toast.error('Backend consent is granted per doctor profile ID. Use the doctor ID form on Medical History.');
+      return;
+    }
     const session = stateRef.current.session;
     if (session?.role !== 'patient' || session.patientId !== patientId) return;
     setState((current) => {
@@ -697,12 +1326,19 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     addRecord,
     updateRecord,
     verifyRecord,
+    rejectRecord,
     uploadDraft,
     updateDraft,
     verifyDraft,
+    confirmDraft,
     reviewAlert,
     runScenario,
     generateBrief,
+    runBackendAlerts,
+    explainWithAssistant,
+    loadDoctorPatient,
+    issueEmergencyToken,
+    consumeEmergencyToken,
     setLastLookup,
   }), [
     state.records,
@@ -715,20 +1351,29 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     addRecord,
     updateRecord,
     verifyRecord,
+    rejectRecord,
     uploadDraft,
     updateDraft,
     verifyDraft,
+    confirmDraft,
     reviewAlert,
     runScenario,
     generateBrief,
+    runBackendAlerts,
+    explainWithAssistant,
+    loadDoctorPatient,
+    issueEmergencyToken,
+    consumeEmergencyToken,
     setLastLookup,
   ]);
 
   const accessValue = useMemo(() => ({
     access: state.access,
     setSpecificAccess,
+    grantDoctorConsent,
+    revokeDoctorConsent,
     canViewSpecific,
-  }), [state.access, setSpecificAccess, canViewSpecific]);
+  }), [state.access, setSpecificAccess, grantDoctorConsent, revokeDoctorConsent, canViewSpecific]);
 
   const notificationValue = useMemo(() => ({
     notifications: state.notifications,

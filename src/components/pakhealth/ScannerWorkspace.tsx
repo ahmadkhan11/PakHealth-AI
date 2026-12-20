@@ -21,6 +21,7 @@ import type { DocType, LabValue, ScanDraft } from 'src/types/pakhealth';
 import { formatDateTime } from 'src/utils/pakhealth/format';
 import { docTypeLabel } from 'src/utils/pakhealth/labels';
 import { DemoNotice, EmptyState, VerifyBadge } from './chrome';
+import { isBackendMode } from 'src/config/env';
 
 function Preview({ draft }: { draft: ScanDraft }) {
   if (draft.dataUrl && draft.mime.startsWith('image/')) {
@@ -45,7 +46,8 @@ function Preview({ draft }: { draft: ScanDraft }) {
 export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
   const { session, busy } = useAuth();
   const { patients, activePatient, selectPatient } = usePatient();
-  const { drafts, uploadDraft, verifyDraft } = useMedicalRecords();
+  const { drafts, uploadDraft, verifyDraft, confirmDraft } = useMedicalRecords();
+  const backend = isBackendMode();
   const patientId = mode === 'patient' ? session?.patientId ?? '' : activePatient?.id ?? '';
   const [docType, setDocType] = useState<DocType>('prescription');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -66,16 +68,17 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     multiple: false,
-    maxSize: 2_000_000,
+    maxSize: backend ? 15_000_000 : 2_000_000,
     accept: {
       'image/jpeg': ['.jpg', '.jpeg'],
       'image/png': ['.png'],
+      'image/webp': ['.webp'],
       'application/pdf': ['.pdf'],
     },
     onDrop: async (accepted, rejected) => {
       setError('');
       if (rejected.length > 0) {
-        setError('Use a JPG, JPEG, PNG, or PDF file under 2 MB.');
+        setError(backend ? 'Use a JPG, JPEG, PNG, WebP, or PDF file under 15 MB.' : 'Use a JPG, JPEG, PNG, or PDF file under 2 MB.');
         return;
       }
       const file = accepted[0];
@@ -105,7 +108,9 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
   return (
     <div className="space-y-4">
       <DemoNotice>
-        Simulated extraction only. PakHealth does not read handwriting or run OCR. Results below are predefined dummy fields chosen from the document type and file name.
+        {backend
+          ? 'Backend extraction uses Gemini for designated synthetic demo accounts only. Do not upload real identifiable patient documents. Patient confirmation saves a pending record. Doctor verification is a separate step.'
+          : 'Simulated extraction only. PakHealth does not read handwriting or run OCR. Results below are predefined dummy fields chosen from the document type and file name.'}
       </DemoNotice>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -138,14 +143,18 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
           >
             <input {...getInputProps()} aria-label="Upload a medical document" />
             <Upload className="mx-auto size-6 text-primary" />
-            <p className="mt-2 text-sm font-medium">{isDragActive ? 'Drop the file' : 'Upload JPG, PNG, or PDF'}</p>
+            <p className="mt-2 text-sm font-medium">{isDragActive ? 'Drop the file' : backend ? 'Upload JPG, PNG, WebP, or PDF' : 'Upload JPG, PNG, or PDF'}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {extracting ? 'Simulating extraction…' : 'File names with ibuprofen, aspirin, metformin, or cbc pick those demo results. Other prescriptions extract amoxicillin.'}
+              {extracting
+                ? (backend ? 'Sending the document to the backend…' : 'Simulating extraction…')
+                : backend
+                  ? 'The backend checks file type, signature, and a 15 MB limit. Drafts expire after 30 minutes. Original files are not stored.'
+                  : 'File names with ibuprofen, aspirin, metformin, or cbc pick those demo results. Other prescriptions extract amoxicillin.'}
             </p>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="space-y-2">
-            {visible.length === 0 && <EmptyState title="No documents yet" body="Upload a file to create a simulated extraction." />}
+            {visible.length === 0 && <EmptyState title="No documents yet" body={backend ? 'Upload a synthetic document to create an extraction draft.' : 'Upload a file to create a simulated extraction.'} />}
             {visible.map((item) => (
               <button
                 key={item.id}
@@ -156,6 +165,7 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
                 <p className="text-sm font-medium">{item.fileName}</p>
                 <p className="text-xs text-muted-foreground">{docTypeLabel(item.docType)} · {formatDateTime(item.createdAt)}</p>
                 <div className="mt-1"><VerifyBadge status={item.status === 'verified' ? 'verified' : 'pending'} /></div>
+                {item.status === 'confirmed' && <p className="mt-1 text-xs text-muted-foreground">Patient confirmed · pending doctor verification</p>}
               </button>
             ))}
           </div>
@@ -177,8 +187,8 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
                 </div>
                 <div>
                   <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Simulated confidence {form.confidence}%</span>
-                    <span>Not a real OCR score</span>
+                    <span>{form.simulated ? `Simulated confidence ${form.confidence}%` : 'Backend extraction draft'}</span>
+                    <span>{form.simulated ? 'Not a real OCR score' : (form.draftExpiresAt ? `Expires ${form.draftExpiresAt}` : 'Review required')}</span>
                   </div>
                   <div className="h-2 rounded-full bg-muted">
                     <div className="h-2 rounded-full bg-primary" style={{ width: `${form.confidence}%` }} />
@@ -240,10 +250,21 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
                   <Label htmlFor="ex-notes">Notes</Label>
                   <Textarea id="ex-notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
                 </div>
-                {mode === 'doctor' ? (
-                  <Button type="button" disabled={busy || form.status === 'verified'} onClick={() => setConfirming(true)}>
+                {backend && mode === 'patient' ? (
+                  <Button
+                    type="button"
+                    disabled={busy || form.status !== 'extracted'}
+                    onClick={async () => {
+                      const result = await confirmDraft(form.id, form);
+                      if (!result.ok) toast.error(result.message);
+                    }}
+                  >
+                    {form.status === 'confirmed' ? 'Saved as pending verification' : 'Confirm extracted report'}
+                  </Button>
+                ) : mode === 'doctor' ? (
+                  <Button type="button" disabled={busy || form.status === 'verified' || backend} onClick={() => setConfirming(true)}>
                     <ShieldCheck />
-                    {form.status === 'verified' ? 'Already verified' : 'Verify & Sign'}
+                    {backend ? 'Use record verification by ID' : form.status === 'verified' ? 'Already verified' : 'Verify & Sign'}
                   </Button>
                 ) : (
                   <p className="text-sm text-muted-foreground">

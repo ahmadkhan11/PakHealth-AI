@@ -10,6 +10,7 @@ import type { ScenarioId, Severity } from 'src/types/pakhealth';
 import { formatDateTime } from 'src/utils/pakhealth/format';
 import { alertHiddenFromDoctor } from 'src/utils/pakhealth/privacy';
 import { scenarioTitle } from 'src/services/pakhealth/mockSafetyService';
+import { isBackendMode } from 'src/config/env';
 
 const SCENARIOS: ScenarioId[] = ['allergy', 'kidney', 'hba1c', 'interaction'];
 
@@ -24,6 +25,7 @@ export default function SafetyPage() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [running, setRunning] = useState<ScenarioId | null>(null);
+  const backend = isBackendMode();
 
   const rows = useMemo(() => alerts.filter((item) => {
     const patient = patients.find((person) => person.id === item.patientId);
@@ -39,11 +41,15 @@ export default function SafetyPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Clinical safety"
-        title="Demonstration guardrails"
-        description="These checks use a short list of dummy rules. They are not clinically validated and must not be used for treatment."
+        title={backend ? 'Demonstration safety rules' : 'Demonstration guardrails'}
+        description={backend
+          ? 'Backend mode evaluates versioned demonstration rules on the authorized chart. These alerts are not clinically validated decision support.'
+          : 'These checks use a short list of dummy rules. They are not clinically validated and must not be used for treatment.'}
       />
       <DemoNotice>
-        Allergy, kidney, HbA1c and interaction examples below are scripted. A new prescription or lab result also runs the same checker.
+        {backend
+          ? 'The four demonstration rules run on the backend and stay separate from Gemini. Open a consented patient chart first. Scripted demo records are not injected in backend mode.'
+          : 'Allergy, kidney, HbA1c and interaction examples below are scripted. A new prescription or lab result also runs the same checker.'}
       </DemoNotice>
       <div className="flex flex-wrap gap-2">
         {SCENARIOS.map((item) => (
@@ -60,7 +66,7 @@ export default function SafetyPage() {
               if (!result.ok) setError(result.message);
             }}
           >
-            {running === item ? 'Running…' : `Run ${scenarioTitle(item)}`}
+            {running === item ? 'Running…' : backend ? `Evaluate ${scenarioTitle(item)}` : `Run ${scenarioTitle(item)}`}
           </Button>
         ))}
       </div>
@@ -97,7 +103,7 @@ export default function SafetyPage() {
         </div>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title="No alerts in this view" body="Clear a filter or run one of the four demonstration scenarios." />
+        <EmptyState title="No alerts in this view" body={backend ? 'Clear a filter or evaluate the backend demonstration rules for the open patient chart.' : 'Clear a filter or run one of the four demonstration scenarios.'} />
       ) : (
         <div className="space-y-3">
           {rows.map((item) => {

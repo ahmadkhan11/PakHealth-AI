@@ -10,6 +10,7 @@ import LightDark from "./Light-Dark";
 import Notifications from "./Notifications";
 import { useAuth } from "src/context/pakhealth/hooks";
 import { ROLE_LABEL } from "src/utils/pakhealth/labels";
+import { appConfig } from "src/config/env";
 
 const Header = () => {
   const { toggleSidebar } = useSidebar();
@@ -41,6 +42,9 @@ const Header = () => {
             </div>
           </div>
           <div className="flex items-center gap-0 sm:gap-1">
+            <span className="me-2 hidden rounded-full bg-muted px-2.5 py-1 text-xs font-medium md:inline">
+              {appConfig.dataMode === 'backend' ? 'Backend' : 'Demo'}
+            </span>
             {session && (
               <span className="me-2 hidden rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary md:inline">
                 {ROLE_LABEL[session.role]}

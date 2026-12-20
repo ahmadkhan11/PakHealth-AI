@@ -14,7 +14,7 @@ import {
 } from 'src/components/ui/dialog';
 import { DemoNotice, PageHeader } from 'src/components/pakhealth/chrome';
 import { Card, CardContent, CardHeader, CardTitle } from 'src/components/ui/card';
-import { appConfig } from 'src/config/env';
+import { appConfig, isBackendMode } from 'src/config/env';
 import { useAccessControl, useAuth, usePatient } from 'src/context/pakhealth/hooks';
 import { ROLE_LABEL } from 'src/utils/pakhealth/labels';
 
@@ -37,7 +37,13 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Settings" title="Demo preferences" description="Changes stay in this browser. Reset restores the original dummy charts." />
+      <PageHeader
+        eyebrow="Settings"
+        title={isBackendMode() ? 'Account and preferences' : 'Demo preferences'}
+        description={isBackendMode()
+          ? 'Profile values shown here come from the signed-in backend chart when available. Saving still updates this browser session unless a profile write API is added.'
+          : 'Changes stay in this browser. Reset restores the original dummy charts.'}
+      />
       <Card>
         <CardHeader><CardTitle>Profile</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
@@ -111,13 +117,19 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between gap-3 rounded-lg border p-3 sm:col-span-3">
               <div>
                 <p className="text-sm font-medium">Allow doctors to view my Specific Medical History</p>
-                <p className="text-xs text-muted-foreground">Same control as the history page. Stored in this browser.</p>
+                <p className="text-xs text-muted-foreground">
+                  {isBackendMode()
+                    ? 'Backend consent is granted per doctor profile ID on the Medical History page.'
+                    : 'Same control as the history page. Stored in this browser.'}
+                </p>
               </div>
-              <Switch
-                checked={access[session.patientId] !== false}
-                onCheckedChange={(checked) => setSpecificAccess(session.patientId!, checked)}
-                aria-label="Allow doctors to view specific medical history"
-              />
+              {!isBackendMode() && (
+                <Switch
+                  checked={access[session.patientId] !== false}
+                  onCheckedChange={(checked) => setSpecificAccess(session.patientId!, checked)}
+                  aria-label="Allow doctors to view specific medical history"
+                />
+              )}
             </div>
           </CardContent>
         </Card>
@@ -156,11 +168,12 @@ export default function SettingsPage() {
         <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
           <p><span className="text-muted-foreground">App: </span>{appConfig.name}</p>
           <p><span className="text-muted-foreground">Environment: </span>{appConfig.env}</p>
+          <p><span className="text-muted-foreground">Data mode: </span>{appConfig.dataMode}</p>
           <p><span className="text-muted-foreground">API base: </span>{appConfig.apiBaseUrl}</p>
-          <p><span className="text-muted-foreground">AI service: </span>{appConfig.aiServiceUrl || 'Not set'}</p>
+          <p><span className="text-muted-foreground">AI service: </span>{appConfig.aiServiceUrl || 'Handled by FastAPI'}</p>
           <p><span className="text-muted-foreground">Mock data: </span>{appConfig.enableMockData ? 'On' : 'Off'}</p>
           <p><span className="text-muted-foreground">Demo auth: </span>{appConfig.enableDemoAuth ? 'On' : 'Off'}</p>
-          <DemoNotice>No secrets are stored in frontend environment variables. Replace the mock services when a real API exists.</DemoNotice>
+          <DemoNotice>No backend secrets are stored in frontend environment variables. Backend mode never falls back to mock data after a real API failure.</DemoNotice>
         </CardContent>
       </Card>
       <Card>

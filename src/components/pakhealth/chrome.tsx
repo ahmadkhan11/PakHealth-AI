@@ -92,7 +92,9 @@ export function VerifyBadge({ status }: { status: VerificationStatus }) {
       'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
       status === 'verified'
         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200'
-        : 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100',
+        : status === 'rejected'
+          ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200'
+          : 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100',
     )}
     >
       {statusLabel(status)}

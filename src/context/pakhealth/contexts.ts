@@ -25,6 +25,9 @@ export interface RegisterInput {
   role: Role;
   phone: string;
   city: string;
+  cnic?: string;
+  bloodGroup?: string;
+  dateOfBirth?: string;
 }
 
 export interface Result<T> {
@@ -75,18 +78,27 @@ export interface MedicalContextValue {
   addRecord: (input: RecordInput) => Promise<Result<{ alerts: SafetyAlert[] }> | Failure>;
   updateRecord: (id: string, patch: Partial<MedicalRecord>) => void;
   verifyRecord: (id: string) => Promise<Result<{ alerts: SafetyAlert[] }> | Failure>;
+  rejectRecord: (id: string, reason?: string) => Promise<Result<null> | Failure>;
   uploadDraft: (input: { patientId: string; docType: ScanDraft['docType']; file: File }) => Promise<Result<ScanDraft> | Failure>;
   updateDraft: (id: string, patch: Partial<ScanDraft>) => void;
   verifyDraft: (id: string, edits: Partial<ScanDraft>) => Promise<Result<{ alerts: SafetyAlert[] }> | Failure>;
+  confirmDraft: (id: string, edits: Partial<ScanDraft>) => Promise<Result<{ recordId?: string }> | Failure>;
   reviewAlert: (id: string) => void;
   runScenario: (scenario: ScenarioId) => Promise<Result<{ alerts: SafetyAlert[]; patientId: string }> | Failure>;
   generateBrief: (patientId: string) => Promise<Result<Brief> | Failure>;
+  runBackendAlerts: () => Promise<Result<{ alerts: SafetyAlert[] }> | Failure>;
+  explainWithAssistant: (question: string) => Promise<Result<string> | Failure>;
+  loadDoctorPatient: (patientId: string) => Promise<Result<null> | Failure>;
+  issueEmergencyToken: () => Promise<Result<{ token: string; tokenId: string; expiresAt: string }> | Failure>;
+  consumeEmergencyToken: (token: string) => Promise<Result<import('src/services/pakhealth/mockEmergencyService').EmergencyCardData> | Failure>;
   setLastLookup: (cnic: string | null) => void;
 }
 
 export interface AccessContextValue {
   access: Record<string, boolean>;
   setSpecificAccess: (patientId: string, allowed: boolean) => void;
+  grantDoctorConsent: (doctorProfileId: string) => Promise<Result<null> | Failure>;
+  revokeDoctorConsent: (doctorProfileId: string) => Promise<Result<null> | Failure>;
   canViewSpecific: (patientId: string) => boolean;
 }
 

@@ -5,12 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle } from 'src/components/ui/card
 import { useAccessControl, useAuth, useMedicalRecords, usePatient } from 'src/context/pakhealth/hooks';
 import { formatDateTime, greeting } from 'src/utils/pakhealth/format';
 import { alertHiddenFromDoctor, redactGeneralMention } from 'src/utils/pakhealth/privacy';
+import { isBackendMode } from 'src/config/env';
 
 export default function DoctorOverviewPage() {
   const { session } = useAuth();
   const { patients } = usePatient();
   const { access } = useAccessControl();
   const { drafts, alerts, records } = useMedicalRecords();
+  const backend = isBackendMode();
   const visibleAlerts = alerts.filter((item) => {
     const patient = patients.find((person) => person.id === item.patientId);
     if (!patient) return true;
@@ -33,7 +35,9 @@ export default function DoctorOverviewPage() {
       <PageHeader
         eyebrow="Doctor overview"
         title={greeting(session?.name ?? 'Doctor')}
-        description="Review dummy charts, sign simulated extractions, and read demonstration safety alerts before a visit."
+        description={backend
+          ? 'Open an authorized patient chart, review pending records, and evaluate demonstration safety rules before a visit.'
+          : 'Review dummy charts, sign simulated extractions, and read demonstration safety alerts before a visit.'}
       />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Users} label="Patients in the demo" value={patients.length} hint="Searchable dummy charts" />

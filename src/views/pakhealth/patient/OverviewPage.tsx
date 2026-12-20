@@ -9,11 +9,13 @@ import { useAuth, useMedicalRecords } from 'src/context/pakhealth/hooks';
 import { usePatient } from 'src/context/pakhealth/hooks';
 import { formatDate, formatDateTime, greeting } from 'src/utils/pakhealth/format';
 import { EmptyState } from 'src/components/pakhealth/chrome';
+import { isBackendMode } from 'src/config/env';
 
 export default function PatientOverviewPage() {
   const { session } = useAuth();
   const { activePatient } = usePatient();
   const { recordsFor, drafts, alerts, activities } = useMedicalRecords();
+  const backend = isBackendMode();
   const patient = activePatient;
   if (!patient) {
     return <EmptyState title="No chart is linked" body="Sign in with the patient demo or register a patient account." />;
@@ -33,16 +35,18 @@ export default function PatientOverviewPage() {
       <PageHeader
         eyebrow="Patient overview"
         title={greeting(patient.name.split(' ')[0])}
-        description="Your Health. Your History. Your Future. This chart uses dummy records for the PakHealth demonstration."
+        description={backend
+          ? 'Your Health. Your History. Your Future. This chart is loaded from the backend for the signed-in patient.'
+          : 'Your Health. Your History. Your Future. This chart uses dummy records for the PakHealth demonstration.'}
         actions={<Link to="/patient/history" className="text-sm font-medium text-primary">Open medical history</Link>}
       />
       <Card>
         <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Identity label="Patient" value={patient.name} />
-          <Identity label="Dummy CNIC" value={patient.cnic} />
-          <Identity label="Blood group" value={patient.bloodGroup} />
-          <Identity label="Age" value={`${patient.age} years`} />
-          <Identity label="Emergency contact" value={`${patient.emergencyContact.name} · ${patient.emergencyContact.phone}`} />
+          <Identity label={backend ? 'CNIC last 4' : 'Dummy CNIC'} value={patient.cnic || 'Not recorded'} />
+          <Identity label="Blood group" value={patient.bloodGroup || 'Not recorded'} />
+          <Identity label="Age" value={patient.age ? `${patient.age} years` : 'Not recorded'} />
+          <Identity label="Emergency contact" value={patient.emergencyContact.name ? `${patient.emergencyContact.name} · ${patient.emergencyContact.phone}` : 'Not recorded'} />
           <Identity label="Last checkup" value={patient.lastCheckup ? formatDate(patient.lastCheckup) : 'Not recorded'} />
           <Identity label="City" value={patient.city} />
           <Identity label="Signed in as" value={session?.email ?? patient.name} />

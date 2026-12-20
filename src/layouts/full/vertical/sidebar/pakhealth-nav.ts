@@ -49,6 +49,7 @@ export function buildPakHealthNav(role: Role, counts: { pending: number; alerts:
           item('Prescription Verification', '/doctor/verify', ScanLine, pending),
           item('Clinical Safety Alerts', '/doctor/safety', ShieldAlert, alerts),
           item('Doctor Brief', '/doctor/brief', Stethoscope),
+          item('Emergency token', '/emergency/lookup', Siren),
         ],
       },
       {

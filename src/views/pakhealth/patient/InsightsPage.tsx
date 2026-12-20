@@ -3,10 +3,16 @@ import { EmptyState, PageHeader } from 'src/components/pakhealth/chrome';
 import { VitalsCharts } from 'src/components/pakhealth/VitalsCharts';
 import { Card, CardContent, CardHeader, CardTitle } from 'src/components/ui/card';
 import { useMedicalRecords, usePatient } from 'src/context/pakhealth/hooks';
+import { isBackendMode } from 'src/config/env';
+import { Button } from 'src/components/ui/button';
+import { useState } from 'react';
 
 export default function InsightsPage() {
   const { activePatient } = usePatient();
-  const { alerts } = useMedicalRecords();
+  const { alerts, runBackendAlerts, generateBrief, briefs } = useMedicalRecords();
+  const backend = isBackendMode();
+  const [alertError, setAlertError] = useState('');
+  const brief = activePatient ? briefs[activePatient.id] : undefined;
   if (!activePatient) return <EmptyState title="No chart" body="Insights appear after a patient chart is open." />;
   const hba = [...activePatient.vitals.hba1c].sort((a, b) => a.date.localeCompare(b.date));
   const previous = hba.length > 1 ? hba[hba.length - 2] : undefined;
@@ -18,8 +24,46 @@ export default function InsightsPage() {
       <PageHeader
         eyebrow="Health insights"
         title="Trends written in plain language"
-        description="Charts use the dummy vital logs. Roman Urdu explanations are predefined templates."
+        description={backend
+          ? 'Backend mode can request laboratory range indicators and a history summary. Roman Urdu uses the assistant only if records are available.'
+          : 'Charts use the dummy vital logs. Roman Urdu explanations are predefined templates.'}
       />
+      {backend && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              setAlertError('');
+              const result = await runBackendAlerts();
+              if (!result.ok) setAlertError(result.message);
+            }}
+          >
+            Check laboratory indicators
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              setAlertError('');
+              const result = await generateBrief(activePatient.id);
+              if (!result.ok) setAlertError(result.message);
+            }}
+          >
+            Summarize my history
+          </Button>
+        </div>
+      )}
+      {alertError && <p className="text-sm text-destructive">{alertError}</p>}
+      {backend && brief && (
+        <Card>
+          <CardHeader><CardTitle>History summary</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p>{brief.overview}</p>
+            <p className="text-muted-foreground">{brief.history}</p>
+          </CardContent>
+        </Card>
+      )}
       <VitalsCharts patient={activePatient} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

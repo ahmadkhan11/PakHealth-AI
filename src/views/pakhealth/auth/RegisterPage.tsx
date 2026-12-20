@@ -7,6 +7,8 @@ import { NativeSelect, NativeSelectOption } from 'src/components/ui/native-selec
 import { useAuth } from 'src/context/pakhealth/hooks';
 import type { Role } from 'src/types/pakhealth';
 import { AuthShell } from './AuthShell';
+import { isBackendMode } from 'src/config/env';
+import { homeFor } from 'src/utils/pakhealth/format';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -17,12 +19,18 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('Lahore');
   const [role, setRole] = useState<Role>('patient');
+  const [cnic, setCnic] = useState('');
+  const [bloodGroup, setBloodGroup] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [error, setError] = useState('');
+  const backend = isBackendMode();
 
   return (
     <AuthShell
-      title="Create a demo account"
-      subtitle="Registration stays in this browser. The next step asks for the demonstration code 123456."
+      title={backend ? 'Create a patient account' : 'Create a demo account'}
+      subtitle={backend
+        ? 'The backend registers patients only. Password must be at least 10 characters. Doctor and paramedic accounts are not created here.'
+        : 'Registration stays in this browser. The next step asks for the demonstration code 123456.'}
       footer={<p className="text-sm text-muted-foreground">Already registered? <Link className="text-primary" to="/auth/login">Sign in</Link></p>}
     >
       <form
@@ -30,12 +38,12 @@ export default function RegisterPage() {
         onSubmit={async (event) => {
           event.preventDefault();
           setError('');
-          const result = await register({ name, email, password, role, phone, city });
+          const result = await register({ name, email, password, role: backend ? 'patient' : role, phone, city, cnic, bloodGroup, dateOfBirth });
           if (!result.ok) {
             setError(result.message);
             return;
           }
-          navigate('/auth/otp');
+          navigate(backend ? homeFor('patient') : '/auth/otp');
         }}
       >
         <div className="space-y-1.5">
@@ -56,20 +64,39 @@ export default function RegisterPage() {
             <Input id="city" value={city} onChange={(event) => setCity(event.target.value)} />
           </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="role">Role</Label>
-          <NativeSelect id="role" className="w-full" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            <NativeSelectOption value="patient">Patient</NativeSelectOption>
-            <NativeSelectOption value="doctor">Doctor</NativeSelectOption>
-            <NativeSelectOption value="paramedic">Emergency paramedic</NativeSelectOption>
-          </NativeSelect>
-        </div>
+        {backend ? (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="cnic">CNIC</Label>
+              <Input id="cnic" value={cnic} onChange={(event) => setCnic(event.target.value)} placeholder="12345-1234567-1" required />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="blood-group">Blood group</Label>
+                <Input id="blood-group" value={bloodGroup} onChange={(event) => setBloodGroup(event.target.value)} placeholder="O+" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="dob">Date of birth</Label>
+                <Input id="dob" type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="role">Role</Label>
+            <NativeSelect id="role" className="w-full" value={role} onChange={(event) => setRole(event.target.value as Role)}>
+              <NativeSelectOption value="patient">Patient</NativeSelectOption>
+              <NativeSelectOption value="doctor">Doctor</NativeSelectOption>
+              <NativeSelectOption value="paramedic">Emergency paramedic</NativeSelectOption>
+            </NativeSelect>
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="register-password">Password</Label>
           <Input id="register-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" className="w-full" size="lg">Continue to verification</Button>
+        <Button type="submit" className="w-full" size="lg">{backend ? 'Create patient account' : 'Continue to verification'}</Button>
       </form>
     </AuthShell>
   );

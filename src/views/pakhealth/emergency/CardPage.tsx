@@ -8,12 +8,14 @@ import { useAuth, useMedicalRecords, usePatient } from 'src/context/pakhealth/ho
 import { lookupEmergencyPatient, type EmergencyCardData } from 'src/services/pakhealth/mockEmergencyService';
 import { escapeHtml } from 'src/utils/pakhealth/format';
 import { printHtmlDocument } from 'src/utils/pakhealth/print';
+import { isBackendMode } from 'src/config/env';
 
 export default function EmergencyCardPage() {
   const [params] = useSearchParams();
   const { settings } = useAuth();
   const { patients } = usePatient();
   const { lastLookupCnic } = useMedicalRecords();
+  const backend = isBackendMode();
   const cnic = params.get('cnic') || lastLookupCnic || '';
   const [card, setCard] = useState<EmergencyCardData | null>(null);
   const [error, setError] = useState('');
@@ -22,6 +24,16 @@ export default function EmergencyCardPage() {
   useEffect(() => {
     let live = true;
     async function load() {
+      if (backend) {
+        const raw = sessionStorage.getItem('pakhealth.backend.emergency-card');
+        if (!raw) return;
+        try {
+          setCard(JSON.parse(raw) as EmergencyCardData);
+        } catch {
+          setError('The emergency summary could not be read.');
+        }
+        return;
+      }
       if (!cnic) return;
       setLoading(true);
       setError('');
@@ -39,7 +51,7 @@ export default function EmergencyCardPage() {
     return () => {
       live = false;
     };
-  }, [cnic, patients]);
+  }, [backend, cnic, patients]);
 
   function exportCard() {
     if (!card) return;
@@ -67,16 +79,23 @@ export default function EmergencyCardPage() {
         description="Large type for a roadside or ambulance demonstration. Private history is not on this card."
         actions={card && settings.pdfExport ? <Button type="button" variant="secondary" onClick={exportCard}>Export PDF</Button> : undefined}
       />
-      <DemoNotice>Demonstration card. It is not an authorization to treat and not a full medical record.</DemoNotice>
-      {!cnic && (
+      <DemoNotice>
+        {backend
+          ? 'Backend emergency access returns identity, blood group, critical allergies, general critical-condition titles, recent vitals, and emergency contact when stored. Specific History is not included.'
+          : 'Demonstration card. It is not an authorization to treat and not a full medical record.'}
+      </DemoNotice>
+      {!backend && !cnic && (
         <EmptyState title="No lookup yet" body="Run a CNIC lookup or a simulated QR scan first." />
+      )}
+      {backend && !card && !error && (
+        <EmptyState title="No emergency summary yet" body="Consume a patient-issued emergency token first." />
       )}
       {loading && <p className="text-sm text-muted-foreground">Opening the demonstration card…</p>}
       {error && (
         <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4" role="alert">
           <p className="font-medium">Lookup did not match</p>
           <p className="mt-1 text-sm text-muted-foreground">{error}</p>
-          <Link to="/emergency/lookup" className="mt-3 inline-block text-sm text-primary">Try another CNIC</Link>
+          <Link to="/emergency/lookup" className="mt-3 inline-block text-sm text-primary">Try another lookup</Link>
         </div>
       )}
       {card && <EmergencyCardView card={card} large />}

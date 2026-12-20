@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { Link } from 'react-router';
 import { appConfig } from 'src/config/env';
+import { ModeBanner } from 'src/components/pakhealth/ModeBanner';
 
 export function AuthShell({
   title,
@@ -49,6 +50,7 @@ export function AuthShell({
               <span className="font-semibold">{appConfig.name}</span>
             </Link>
           </div>
+          <ModeBanner />
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold">{title}</h2>
             <p className="text-sm text-muted-foreground">{subtitle}</p>

@@ -22,6 +22,10 @@ import { formatDate, todayISO } from 'src/utils/pakhealth/format';
 import { RECORD_TYPE_META, layerForType, typeLabel } from 'src/utils/pakhealth/labels';
 import { DemoNotice, EmptyState, LayerBadge, VerifyBadge } from './chrome';
 import { ExplainButton } from './ExplainButton';
+import { isBackendMode } from 'src/config/env';
+import { listDoctorDirectory, listMyConsents } from 'src/services/api/patientApi';
+import type { ConsentListItem, DoctorDirectoryItem } from 'src/services/api/types';
+import { errorMessage } from 'src/services/api/apiClient';
 
 interface FormState {
   type: RecordType;
@@ -96,7 +100,11 @@ export function MedicalHistory({
   lockedLayer?: RecordLayer | 'all';
 }) {
   const { session, busy } = useAuth();
-  const { access, setSpecificAccess } = useAccessControl();
+  const { access, setSpecificAccess, grantDoctorConsent, revokeDoctorConsent } = useAccessControl();
+  const [doctorProfileId, setDoctorProfileId] = useState('');
+  const [consentError, setConsentError] = useState('');
+  const [directory, setDirectory] = useState<DoctorDirectoryItem[]>([]);
+  const [consents, setConsents] = useState<ConsentListItem[]>([]);
   const { recordsFor, addRecord, updateRecord, verifyRecord } = useMedicalRecords();
   const specificAllowed = audience === 'patient' || access[patient.id] !== false;
   const [layer, setLayer] = useState<RecordLayer | 'all'>(lockedLayer);
@@ -117,6 +125,24 @@ export function MedicalHistory({
   useEffect(() => {
     if (!specificAllowed && layer === 'specific') setLayer('general');
   }, [specificAllowed, layer]);
+
+  useEffect(() => {
+    if (!isBackendMode() || audience !== 'patient') return;
+    let live = true;
+    void Promise.all([listDoctorDirectory(), listMyConsents()])
+      .then(([doctors, rows]) => {
+        if (!live) return;
+        setDirectory(doctors);
+        setConsents(rows);
+        setDoctorProfileId((current) => current || doctors[0]?.profile_id || '');
+      })
+      .catch((error: unknown) => {
+        if (live) setConsentError(errorMessage(error, 'Doctor directory or consent list could not be loaded.'));
+      });
+    return () => {
+      live = false;
+    };
+  }, [audience]);
 
   useEffect(() => {
     if (specificAllowed || type === 'all') return;
@@ -221,6 +247,63 @@ export function MedicalHistory({
   return (
     <div className="space-y-4">
       {audience === 'patient' ? (
+        isBackendMode() ? (
+          <div className="rounded-xl border bg-card p-4 space-y-3">
+            <div>
+              <p className="font-medium">Grant Specific History to one doctor</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                The backend stores consent per doctor. Choose a doctor from the directory. Access is enforced by the API, not only by this screen.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="doctor-profile-id">Doctor</Label>
+              {directory.length > 0 ? (
+                <NativeSelect id="doctor-profile-id" className="w-full" value={doctorProfileId} onChange={(event) => setDoctorProfileId(event.target.value)}>
+                  {directory.map((item) => (
+                    <NativeSelectOption key={item.profile_id} value={item.profile_id}>{item.full_name}</NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <Input id="doctor-profile-id" value={doctorProfileId} onChange={(event) => setDoctorProfileId(event.target.value)} placeholder="Doctor profile UUID" />
+              )}
+            </div>
+            {consents.length > 0 && (
+              <ul className="space-y-1 text-sm">
+                {consents.map((item) => (
+                  <li key={item.doctor_id}>{item.doctor_name}: {item.status}</li>
+                ))}
+              </ul>
+            )}
+            {consentError && <p className="text-sm text-destructive">{consentError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={busy || !doctorProfileId.trim()}
+                onClick={async () => {
+                  setConsentError('');
+                  const result = await grantDoctorConsent(doctorProfileId);
+                  if (!result.ok) setConsentError(result.message);
+                  else setConsents(await listMyConsents());
+                }}
+              >
+                Grant access
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !doctorProfileId.trim()}
+                onClick={async () => {
+                  setConsentError('');
+                  const result = await revokeDoctorConsent(doctorProfileId);
+                  if (!result.ok) setConsentError(result.message);
+                  else setConsents(await listMyConsents());
+                }}
+              >
+                Revoke access
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-xl border bg-card p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -241,6 +324,7 @@ export function MedicalHistory({
             </div>
           </div>
         </div>
+        )
       ) : (
         <DemoNotice>
           {specificAllowed
@@ -282,9 +366,10 @@ export function MedicalHistory({
             <div className="space-y-1">
               <Label htmlFor="status-filter">Verification</Label>
               <NativeSelect id="status-filter" className="w-full" value={status} onChange={(event) => setStatus(event.target.value as VerificationStatus | 'all')}>
-                <NativeSelectOption value="all">Verified and pending</NativeSelectOption>
+                <NativeSelectOption value="all">Verified, pending, and rejected</NativeSelectOption>
                 <NativeSelectOption value="verified">Verified</NativeSelectOption>
                 <NativeSelectOption value="pending">Pending</NativeSelectOption>
+                <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
               </NativeSelect>
             </div>
             <div className="space-y-1">

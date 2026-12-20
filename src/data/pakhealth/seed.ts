@@ -5,6 +5,33 @@ import { SEED_PATIENTS } from 'src/data/pakhealth/patients';
 import { SEED_RECORDS } from 'src/data/pakhealth/records';
 import type { PakState } from 'src/types/pakhealth';
 
+export function createBackendState(): PakState {
+  return {
+    version: 1,
+    session: null,
+    users: [],
+    passwordOverrides: {},
+    pendingAuth: null,
+    patients: [],
+    selectedPatientId: '',
+    records: [],
+    alerts: [],
+    drafts: [],
+    access: {},
+    notifications: [],
+    activities: [],
+    settings: {
+      emailAlerts: true,
+      smsAlerts: false,
+      audioReadout: appConfig.enableAudio,
+      pdfExport: appConfig.enablePdfExport,
+      rememberSession: true,
+    },
+    briefs: {},
+    lastLookupCnic: null,
+  };
+}
+
 export function createSeedState(): PakState {
   return {
     version: 1,

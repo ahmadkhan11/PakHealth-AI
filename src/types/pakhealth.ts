@@ -17,7 +17,7 @@ export type RecordType =
   | 'oncology'
   | 'genetic-family';
 
-export type VerificationStatus = 'verified' | 'pending';
+export type VerificationStatus = 'verified' | 'pending' | 'rejected';
 
 export type Severity = 'critical' | 'high' | 'moderate' | 'informational';
 
@@ -186,8 +186,15 @@ export interface ScanDraft {
   mime: string;
   dataUrl: string | null;
   confidence: number;
-  status: 'extracted' | 'verified';
-  simulated: true;
+  status: 'extracted' | 'confirmed' | 'verified';
+  simulated: boolean;
+  backendDraftId?: string;
+  draftExpiresAt?: string;
+  documentType?: string;
+  facilityName?: string;
+  reportDate?: string;
+  patientName?: string;
+  medications?: MedicineLine[];
   medicineName: string;
   dosage: string;
   frequency: string;
