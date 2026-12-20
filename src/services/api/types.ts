@@ -171,6 +171,7 @@ export interface PatientProfileResponse {
   patient_id: string;
   profile_id: string;
   full_name: string;
+  cnic?: string | null;
   cnic_last4: string | null;
   blood_group: string | null;
   date_of_birth: string | null;

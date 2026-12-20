@@ -4,7 +4,7 @@ from typing import Any
 from google.genai import types
 
 from app.schemas.ai_care import CareGuideResponse
-from app.services.ai.client import MODEL_NAME, get_gemini_client
+from app.services.ai.client import MODEL_NAME, gemini_json_schema, get_gemini_client
 
 
 class GeminiCareGuideError(Exception):
@@ -59,7 +59,7 @@ def generate_care_guide(chart: dict[str, Any], audience: str) -> dict[str, Any]:
             ],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=CareGuideResponse,
+                response_json_schema=gemini_json_schema(CareGuideResponse),
                 temperature=0.2,
             ),
         )

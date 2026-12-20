@@ -66,6 +66,12 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground sm:col-span-2">Role: {ROLE_LABEL[session.role]}</p>
           {isPatient && (
             <div className="space-y-1">
+              <Label htmlFor="settings-cnic">CNIC</Label>
+              <Input id="settings-cnic" value={activePatient?.cnic || 'Not recorded'} readOnly />
+            </div>
+          )}
+          {isPatient && (
+            <div className="space-y-1">
               <Label htmlFor="settings-blood">Blood group</Label>
               <Input id="settings-blood" value={bloodGroup} onChange={(event) => setBloodGroup(event.target.value)} />
             </div>

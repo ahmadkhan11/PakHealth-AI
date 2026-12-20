@@ -3,7 +3,7 @@ from typing import Any
 
 from google.genai import types
 
-from app.services.ai.client import get_gemini_client, MODEL_NAME
+from app.services.ai.client import gemini_json_schema, get_gemini_client, MODEL_NAME
 from app.services.ai.input_validation import validate_synthetic_records
 from app.schemas.ai_assistant import SyntheticAssistantResponse
 
@@ -72,7 +72,7 @@ def answer_synthetic_question(
             ],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=SyntheticAssistantResponse,
+                response_json_schema=gemini_json_schema(SyntheticAssistantResponse),
                 temperature=0.1,
             ),
         )

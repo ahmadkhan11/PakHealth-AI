@@ -93,7 +93,8 @@ export default function RegisterPage() {
         )}
         <div className="space-y-1.5">
           <Label htmlFor="register-password">Password</Label>
-          <Input id="register-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <Input id="register-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={backend ? 10 : undefined} required />
+          {backend && <p className="text-xs text-muted-foreground">Use at least 10 characters.</p>}
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" className="w-full" size="lg">{backend ? 'Create patient account' : 'Continue to verification'}</Button>

@@ -2,8 +2,9 @@
 
 from fastapi import HTTPException
 
-from app.core.security import hash_cnic, cnic_last4
+from app.core.security import encrypt_cnic, hash_cnic, cnic_last4
 from app.database.client import supabase_admin
+from app.services.cnic_identity import store_patient_cnic
 from app.schemas.patient import (
     PatientRegistrationRequest,
     PatientRegistrationResponse,
@@ -49,6 +50,10 @@ def register_patient(
         })
 
         user_id = str(auth_response.user.id)
+        try:
+            store_patient_cnic(user_id, payload.cnic)
+        except Exception:
+            logger.exception("Unable to store encrypted patient CNIC on the auth user.")
 
         # 3. Create patient profile.
         supabase_admin.table("profiles").insert({
@@ -58,22 +63,32 @@ def register_patient(
         }).execute()
 
         # 4. Create patient record.
-        patient_response = (
-            supabase_admin.table("patients")
-            .insert({
-                "profile_id": user_id,
-                "cnic_lookup_hash": cnic_hash,
-                "cnic_last4": cnic_last4(payload.cnic),
-                "blood_group": payload.blood_group,
-                "date_of_birth": (
-                    payload.date_of_birth.isoformat()
-                    if payload.date_of_birth else None
-                )
-            })
-            .select("id")
-            .single()
-            .execute()
-        )
+        patient_row = {
+            "profile_id": user_id,
+            "cnic_lookup_hash": cnic_hash,
+            "cnic_last4": cnic_last4(payload.cnic),
+            "blood_group": payload.blood_group,
+            "date_of_birth": (
+                payload.date_of_birth.isoformat()
+                if payload.date_of_birth else None
+            ),
+        }
+        try:
+            patient_response = (
+                supabase_admin.table("patients")
+                .insert({**patient_row, "cnic_ciphertext": encrypt_cnic(payload.cnic)})
+                .select("id")
+                .single()
+                .execute()
+            )
+        except Exception:
+            patient_response = (
+                supabase_admin.table("patients")
+                .insert(patient_row)
+                .select("id")
+                .single()
+                .execute()
+            )
 
         patient_id = str(patient_response.data["id"])
 

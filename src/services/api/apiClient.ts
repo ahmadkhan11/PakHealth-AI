@@ -41,6 +41,14 @@ function detailMessage(detail: unknown, fallback: string) {
       .map((item) => {
         if (typeof item === 'string') return item;
         if (item && typeof item === 'object' && 'msg' in item) {
+          const loc = Array.isArray((item as { loc?: unknown }).loc)
+            ? (item as { loc: unknown[] }).loc.map(String)
+            : [];
+          const field = loc[loc.length - 1];
+          const type = String((item as { type?: unknown }).type ?? '');
+          if (field === 'password' && (type === 'too_short' || type === 'string_too_short')) {
+            return 'Password must be at least 10 characters.';
+          }
           return String((item as { msg: unknown }).msg);
         }
         return '';

@@ -31,6 +31,14 @@ export default function BriefPage() {
   const backend = isBackendMode();
   const [guide, setGuide] = useState<CareGuide | null>(null);
   const [guideError, setGuideError] = useState('');
+  const [briefError, setBriefError] = useState('');
+
+  async function requestBrief() {
+    if (!activePatient) return;
+    setBriefError('');
+    const result = await generateBrief(activePatient.id);
+    if (!result.ok) setBriefError(result.message);
+  }
 
   function exportPdf() {
     if (!brief || !activePatient) return;
@@ -76,7 +84,7 @@ export default function BriefPage() {
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={busy} onClick={() => void generateBrief(activePatient.id)}>
+            <Button type="button" disabled={busy} onClick={() => void requestBrief()}>
               <Sparkles />
               {busy ? 'Generating…' : 'Generate brief'}
             </Button>
@@ -100,7 +108,7 @@ export default function BriefPage() {
             )}
             {brief && (
               <>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void generateBrief(activePatient.id)}>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void requestBrief()}>
                   <RefreshCw />
                   Regenerate
                 </Button>
@@ -122,6 +130,7 @@ export default function BriefPage() {
               </>
             )}
           </div>
+          {briefError && <p className="text-sm text-destructive">{briefError}</p>}
           {guideError && <p className="text-sm text-destructive">{guideError}</p>}
           {guide && <CareGuideCards guide={guide} audience="doctor" />}
           {!brief ? (

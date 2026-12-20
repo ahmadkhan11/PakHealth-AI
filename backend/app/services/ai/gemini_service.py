@@ -3,7 +3,7 @@ from typing import Any
 from google.genai import types
 from pydantic import ValidationError
 
-from app.services.ai.client import get_gemini_client, MODEL_NAME
+from app.services.ai.client import gemini_json_schema, get_gemini_client, MODEL_NAME
 from app.schemas.ai import MedicalReportExtraction
 
 
@@ -81,7 +81,7 @@ def extract_synthetic_report(
             ],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=MedicalReportExtraction,
+                response_json_schema=gemini_json_schema(MedicalReportExtraction),
                 temperature=0.1,
             ),
         )

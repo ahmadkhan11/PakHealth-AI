@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router';
 import Loadable from '../layouts/full/shared/loadable/Loadable';
 import { GuestOnly, HomeRedirect, RequireAuth, RoleGuard } from './guards';
+import RouteErrorPage from '../views/pakhealth/RouteErrorPage';
 
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
 const BlankLayout = Loadable(lazy(() => import('../layouts/blank/BlankLayout')));
@@ -53,6 +54,7 @@ const Router = [
   {
     path: '/',
     element: <RequireAuth />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <FullLayout />,
@@ -96,6 +98,7 @@ const Router = [
   {
     path: '/',
     element: <BlankLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: 'auth/login', element: <GuestOnly><LoginPage /></GuestOnly> },
       { path: 'auth/register', element: <GuestOnly><RegisterPage /></GuestOnly> },

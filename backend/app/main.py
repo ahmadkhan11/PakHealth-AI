@@ -1,5 +1,7 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.core.config import settings
 
 from app.api.auth import router as auth_router
@@ -33,6 +35,29 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
 )
+
+
+def _validation_message(error: dict) -> str:
+    loc = [str(part) for part in error.get("loc", []) if part != "body"]
+    field = loc[-1] if loc else "field"
+    error_type = str(error.get("type") or "")
+    if field == "password" and error_type in {"too_short", "string_too_short"}:
+        return "Password must be at least 10 characters."
+    if field == "cnic":
+        return "Enter a CNIC in the form 12345-1234567-1."
+    if field == "email":
+        return "Enter a valid email address."
+    message = str(error.get("msg") or "Invalid request.")
+    if field and field != "field":
+        return f"{field.replace('_', ' ').capitalize()}: {message}"
+    return message
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(_request: Request, exc: RequestValidationError):
+    messages = [_validation_message(error) for error in exc.errors()]
+    detail = " ".join(dict.fromkeys(messages)) or "The request could not be validated."
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 app.include_router(auth_router)

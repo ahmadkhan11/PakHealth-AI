@@ -131,8 +131,8 @@ def test_live_patient_registration_login_and_profile(live_context):
     body = profile.json()
     assert body["patient_id"] == live_context["patient_id"]
     assert body["cnic_last4"]
-    assert "cnic" not in body
     assert "cnic_lookup_hash" not in body
+    assert "cnic_ciphertext" not in body
 
 
 def test_live_medical_record_creation_and_retrieval(live_context):

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.auth import get_current_user
 from app.database.client import supabase_admin
+from app.services.cnic_identity import load_patient_cnic
 from app.services.healthcare_service import (
     actor_profile_id,
     ensure_patient_access,
@@ -24,7 +25,11 @@ def _profile_name(profile_id: str) -> str:
     return rows[0].get("full_name", "Patient") if rows else "Patient"
 
 
-def _safe_patient_profile(patient: dict, *, include_emergency_contact: bool) -> dict:
+def _patient_cnic(patient: dict) -> str | None:
+    return load_patient_cnic(patient)
+
+
+def _safe_patient_profile(patient: dict, *, include_emergency_contact: bool, include_cnic: bool = False) -> dict:
     payload = {
         "patient_id": patient.get("id"),
         "profile_id": patient.get("profile_id"),
@@ -33,6 +38,8 @@ def _safe_patient_profile(patient: dict, *, include_emergency_contact: bool) -> 
         "blood_group": patient.get("blood_group"),
         "date_of_birth": patient.get("date_of_birth"),
     }
+    if include_cnic:
+        payload["cnic"] = _patient_cnic(patient)
     if include_emergency_contact:
         payload["emergency_contact"] = {
             "name": patient.get("emergency_contact_name"),
@@ -48,7 +55,7 @@ def _safe_patient_profile(patient: dict, *, include_emergency_contact: bool) -> 
 def get_my_patient_profile(current_user: Any = Depends(get_current_user)):
     require_role(current_user, "patient")
     patient = get_patient_by_profile(actor_profile_id(current_user))
-    return _safe_patient_profile(patient, include_emergency_contact=True)
+    return _safe_patient_profile(patient, include_emergency_contact=True, include_cnic=True)
 
 
 @router.get("/api/doctors/patients/{patient_id}/profile")

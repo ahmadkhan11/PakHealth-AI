@@ -44,7 +44,7 @@ export default function PatientOverviewPage() {
       <Card>
         <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Identity label="Patient" value={patient.name} />
-          <Identity label={backend ? 'CNIC last 4' : 'Dummy CNIC'} value={patient.cnic || 'Not recorded'} />
+          <Identity label={backend ? 'CNIC' : 'Dummy CNIC'} value={patient.cnic || 'Not recorded'} />
           <Identity label="Blood group" value={patient.bloodGroup || 'Not recorded'} />
           <Identity label="Age" value={patient.age ? `${patient.age} years` : 'Not recorded'} />
           <Identity label="Emergency contact" value={patient.emergencyContact.name ? `${patient.emergencyContact.name} · ${patient.emergencyContact.phone}` : 'Not recorded'} />

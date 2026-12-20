@@ -49,7 +49,7 @@ function applyProfile(patient: Patient, profile: PatientProfileResponse | null):
   return {
     ...patient,
     name: profile.full_name || patient.name,
-    cnic: profile.cnic_last4 ? `****${profile.cnic_last4}` : '',
+    cnic: profile.cnic || (profile.cnic_last4 ? `****${profile.cnic_last4}` : ''),
     bloodGroup: profile.blood_group ?? '',
     dob: profile.date_of_birth ?? '',
     age: ageFromDob(profile.date_of_birth),
