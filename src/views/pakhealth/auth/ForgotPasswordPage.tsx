@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
     <AuthShell
       title="Forgot password"
       subtitle={backend
-        ? 'Backend mode requests a Supabase Auth reset email. This screen does not accept a new password or a demonstration OTP.'
+        ? 'Enter your account email. A reset link is sent if the account exists.'
         : 'Enter a demo email. The next screen accepts the code 123456.'}
       footer={<p className="text-sm text-muted-foreground"><Link className="text-primary" to="/auth/login">Back to sign in</Link></p>}
     >

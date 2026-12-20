@@ -9,7 +9,7 @@ const FullLogo = () => {
       </span>
       <span className="hide-menu min-w-0 leading-tight">
         <span className="block truncate text-sm font-semibold text-foreground">PakHealth AI</span>
-        <span className="block truncate text-[10px] text-muted-foreground">Clinical demo</span>
+        <span className="block truncate text-[10px] text-muted-foreground">Clinical records</span>
       </span>
     </Link>
   );

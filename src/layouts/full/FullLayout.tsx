@@ -24,7 +24,7 @@ const FullLayout: FC = () => {
           {/* Body Content  */}
           <div className="flex flex-1 flex-col gap-4 p-4">
           <div className={cn("w-full mx-auto", "container")}>
-            <div className="mb-4"><ModeBanner /></div>
+            <ModeBanner />
             <div className=" min-h-[calc(100vh-140px)]"><Outlet /></div>
             <div className="pt-6">
               <Footer />

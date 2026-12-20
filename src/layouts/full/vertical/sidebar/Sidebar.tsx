@@ -15,6 +15,7 @@ import { Badge } from 'src/components/ui/badge';
 import { useAccessControl, useAuth, useMedicalRecords, usePatient } from 'src/context/pakhealth/hooks';
 import { alertHiddenFromDoctor } from 'src/utils/pakhealth/privacy';
 import { buildPakHealthNav } from './pakhealth-nav';
+import { isBackendMode } from 'src/config/env';
 
 const SidebarLayout = ({ ...props }: React.ComponentProps<typeof Sidebar>) => {
   const { session } = useAuth();
@@ -52,7 +53,7 @@ const SidebarLayout = ({ ...props }: React.ComponentProps<typeof Sidebar>) => {
         >
             <SidebarHeader className="p-3 group-data-[state=collapsed]:px-2.5 flex flex-row items-center justify-between border-b border-border">
                 <FullLogo />
-                <Badge className="group-data-[state=collapsed]:hidden" variant={"secondary"}>Demo</Badge>
+                <Badge className="group-data-[state=collapsed]:hidden" variant={"secondary"}>{isBackendMode() ? 'Live' : 'Demo'}</Badge>
             </SidebarHeader>
 
             <SidebarContent>

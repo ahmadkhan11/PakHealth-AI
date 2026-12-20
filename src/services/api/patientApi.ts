@@ -25,6 +25,22 @@ export function getMyProfile() {
   return apiRequest<PatientProfileResponse>('/api/patients/me/profile');
 }
 
+export interface PatientCnicLookupResponse {
+  patient_id: string;
+  full_name: string;
+  cnic_last4: string | null;
+  blood_group: string | null;
+  date_of_birth: string | null;
+  specific_history_visible: boolean;
+}
+
+export function lookupPatientByCnic(cnic: string) {
+  return apiRequest<PatientCnicLookupResponse>('/api/doctors/patients/lookup', {
+    method: 'POST',
+    body: { cnic },
+  });
+}
+
 export function getDoctorPatientProfile(patientId: string) {
   return apiRequest<PatientProfileResponse>(`/api/doctors/patients/${patientId}/profile`);
 }

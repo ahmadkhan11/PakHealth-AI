@@ -309,7 +309,7 @@ export function MedicalHistory({
             <div>
               <p className="font-medium">Allow doctors to view my Specific Medical History</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                You always see both layers. When this is off, doctor demo screens keep General History and hide Specific History.
+                You always see both layers. When this is off, doctors keep General History and hide Specific History.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -328,7 +328,7 @@ export function MedicalHistory({
       ) : (
         <DemoNotice>
           {specificAllowed
-            ? 'This patient has allowed Specific History in the demo. Both layers are visible.'
+            ? 'This patient has allowed Specific History. Both layers are visible.'
             : 'Specific Medical History is restricted. The patient has not allowed doctors to view that layer. General History remains available.'}
         </DemoNotice>
       )}
@@ -338,7 +338,7 @@ export function MedicalHistory({
           <Lock className="mx-auto size-8 text-muted-foreground" />
           <p className="mt-3 font-medium">Specific History is hidden</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Ask the patient demo to turn access back on. Specific History stays off this screen.
+            Ask the patient to restore Specific History access. Specific History stays off this screen.
           </p>
         </div>
       ) : (
@@ -488,7 +488,7 @@ export function MedicalHistory({
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit medical record' : 'Add medical record'}</DialogTitle>
             <DialogDescription>
-              This stays in the browser demo. Layer is chosen from the record type: {layerForType(form.type) === 'general' ? 'General History' : 'Specific History'}.
+              {isBackendMode() ? 'This record is saved to the live chart.' : 'This stays in the browser demo.'} Layer is chosen from the record type: {layerForType(form.type) === 'general' ? 'General History' : 'Specific History'}.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
@@ -525,7 +525,7 @@ export function MedicalHistory({
               <Textarea
                 id="record-description"
                 value={form.description}
-                placeholder={form.type === 'blood-pressure' ? 'Include the reading, for example 146/92 mmHg.' : 'Clinical note for the demo chart.'}
+                placeholder={form.type === 'blood-pressure' ? 'Include the reading, for example 146/92 mmHg.' : isBackendMode() ? 'Clinical note for this chart.' : 'Clinical note for the demo chart.'}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
             </div>
@@ -601,7 +601,7 @@ export function MedicalHistory({
           <DialogHeader>
             <DialogTitle>Verify and sign this record?</DialogTitle>
             <DialogDescription>
-              The entry will be marked doctor-verified, added to the signed timeline, and checked against the demonstration safety rules.
+              The entry will be marked doctor-verified, added to the signed timeline, and checked against the safety rules.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

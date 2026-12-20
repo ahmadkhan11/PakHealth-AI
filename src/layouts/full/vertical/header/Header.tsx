@@ -42,9 +42,11 @@ const Header = () => {
             </div>
           </div>
           <div className="flex items-center gap-0 sm:gap-1">
-            <span className="me-2 hidden rounded-full bg-muted px-2.5 py-1 text-xs font-medium md:inline">
-              {appConfig.dataMode === 'backend' ? 'Backend' : 'Demo'}
-            </span>
+            {appConfig.dataMode !== 'backend' && (
+              <span className="me-2 hidden rounded-full bg-muted px-2.5 py-1 text-xs font-medium md:inline">
+                Demo
+              </span>
+            )}
             {session && (
               <span className="me-2 hidden rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary md:inline">
                 {ROLE_LABEL[session.role]}

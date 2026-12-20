@@ -76,7 +76,7 @@ export default function EmergencyCardPage() {
       <PageHeader
         eyebrow="Emergency patient card"
         title={card ? card.name : 'Emergency card'}
-        description="Large type for a roadside or ambulance demonstration. Private history is not on this card."
+        description={backend ? 'Large type for roadside or ambulance use. Private history is not on this card.' : 'Large type for a roadside or ambulance demonstration. Private history is not on this card.'}
         actions={card && settings.pdfExport ? <Button type="button" variant="secondary" onClick={exportCard}>Export PDF</Button> : undefined}
       />
       <DemoNotice>
@@ -90,7 +90,7 @@ export default function EmergencyCardPage() {
       {backend && !card && !error && (
         <EmptyState title="No emergency summary yet" body="Consume a patient-issued emergency token first." />
       )}
-      {loading && <p className="text-sm text-muted-foreground">Opening the demonstration card…</p>}
+      {loading && <p className="text-sm text-muted-foreground">{backend ? 'Opening the emergency card…' : 'Opening the demonstration card…'}</p>}
       {error && (
         <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4" role="alert">
           <p className="font-medium">Lookup did not match</p>

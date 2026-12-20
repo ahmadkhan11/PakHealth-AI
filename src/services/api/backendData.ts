@@ -1,7 +1,9 @@
 import type { Patient, Role } from 'src/types/pakhealth';
 import {
+  applyLabs,
   applyPrescriptions,
   applyVitals,
+  conditionsFromRecords,
   emptyPatient,
   mapAllergy,
   mapMedicalRecord,
@@ -82,11 +84,18 @@ export async function loadPatientChart(profileName: string): Promise<LoadedChart
   });
   patient = applyProfile(patient, profile);
   patient = applyVitals(patient, vitals);
+  patient = applyLabs(patient, labs);
   patient = applyPrescriptions(patient, prescriptions);
+  const mappedRecords = records.map((item) => mapMedicalRecord(item, labs));
+  patient = {
+    ...patient,
+    conditions: conditionsFromRecords(mappedRecords),
+    lastCheckup: mappedRecords[0]?.date ?? patient.lastCheckup,
+  };
 
   return {
     patient,
-    records: records.map((item) => mapMedicalRecord(item, labs)),
+    records: mappedRecords,
     labs,
     allergies,
     specificHistoryVisible: true,
@@ -121,11 +130,18 @@ export async function loadDoctorChart(patientId: string): Promise<LoadedChart> {
   });
   patient = applyProfile(patient, profile);
   patient = applyVitals(patient, vitals);
+  patient = applyLabs(patient, labs);
   patient = applyPrescriptions(patient, prescriptions);
+  const mappedRecords = mergeRecords(records, pending).map((item) => mapMedicalRecord(item, labs));
+  patient = {
+    ...patient,
+    conditions: conditionsFromRecords(mappedRecords),
+    lastCheckup: mappedRecords.find((item) => item.verificationStatus === 'verified')?.date ?? patient.lastCheckup,
+  };
 
   return {
     patient,
-    records: mergeRecords(records, pending).map((item) => mapMedicalRecord(item, labs)),
+    records: mappedRecords,
     labs,
     allergies,
     specificHistoryVisible: timeline.specific_history_visible,

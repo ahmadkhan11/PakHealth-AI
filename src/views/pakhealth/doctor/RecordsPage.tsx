@@ -9,7 +9,7 @@ export default function DoctorRecordsPage() {
   const { patients, activePatient, selectPatient } = usePatient();
   const { access } = useAccessControl();
   const backend = isBackendMode();
-  if (!activePatient) return <EmptyState title="Choose a patient" body={backend ? 'Open a patient chart by UUID from Patient search.' : 'Search the demo directory to open a chart.'} />;
+  if (!activePatient) return <EmptyState title="Choose a patient" body={backend ? 'Search a patient by CNIC to open the live chart.' : 'Search the demo directory to open a chart.'} />;
   return (
     <div className="space-y-5">
       <PageHeader

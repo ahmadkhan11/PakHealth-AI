@@ -63,7 +63,7 @@ export function VitalsCharts({ patient }: { patient: Patient }) {
         </CardHeader>
         <CardContent>
           {sugar.length === 0 && patient.vitals.hba1c.length === 0 ? (
-            <EmptyState title="No glucose logs" body="Fasting glucose and HbA1c points from the demo chart show up here." />
+            <EmptyState title="No glucose logs" body="Fasting glucose and HbA1c points from the chart show up here." />
           ) : (
             <ChartContainer config={sugarConfig} className="aspect-auto h-64 w-full">
               <LineChart

@@ -33,6 +33,15 @@ from app.services.ai.history_summary_service import (
     GeminiSummaryError,
     summarize_synthetic_history,
 )
+from app.services.ai.care_guide_service import (
+    GeminiCareGuideError,
+    generate_care_guide,
+)
+from app.services.ai.chart_context_service import (
+    chart_to_summary_records,
+    load_chart_context,
+    load_own_chart_context,
+)
 
 
 
@@ -41,7 +50,7 @@ def require_ai_demo_mode():
     if not settings.ai_demo_mode:
         raise HTTPException(
             status_code=503,
-            detail="AI demonstration endpoints are disabled.",
+            detail="AI services are disabled.",
         )
 
 router = APIRouter(
@@ -299,3 +308,77 @@ async def healthcare_assistant(
             status_code=502,
             detail="Healthcare assistant request failed.",
         ) from exc
+
+
+@router.post("/me/brief", summary="Summarize the signed-in patient chart")
+async def patient_chart_brief(current_user: Any = Depends(get_current_user)):
+    require_role(current_user, "patient")
+    chart = load_own_chart_context(current_user)
+    records = chart_to_summary_records(chart)
+    try:
+        summary = await run_in_threadpool(summarize_synthetic_history, records)
+        return {
+            "status": "summary_generated",
+            "data_source": "patient_chart",
+            "saved_to_database": False,
+            "summary": summary,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiSummaryError as exc:
+        raise HTTPException(status_code=502, detail="Medical history summarisation failed.") from exc
+
+
+@router.post("/me/care-guide", summary="Generate recovery and exercise guidance from the patient chart")
+async def patient_care_guide(current_user: Any = Depends(get_current_user)):
+    require_role(current_user, "patient")
+    chart = load_own_chart_context(current_user)
+    try:
+        guide = await run_in_threadpool(generate_care_guide, chart, "patient")
+        return {
+            "status": "guidance_generated",
+            "data_source": "patient_chart",
+            "saved_to_database": False,
+            "data": guide,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiCareGuideError as exc:
+        raise HTTPException(status_code=502, detail="Care guidance request failed.") from exc
+
+
+@router.post("/patients/{patient_id}/care-guide", summary="Generate doctor care guidance from an authorized chart")
+async def doctor_care_guide(patient_id: str, current_user: Any = Depends(get_current_user)):
+    require_role(current_user, "doctor")
+    chart = load_chart_context(patient_id, current_user)
+    try:
+        guide = await run_in_threadpool(generate_care_guide, chart, "doctor")
+        return {
+            "status": "guidance_generated",
+            "data_source": "patient_chart",
+            "saved_to_database": False,
+            "data": guide,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiCareGuideError as exc:
+        raise HTTPException(status_code=502, detail="Care guidance request failed.") from exc
+
+
+@router.post("/patients/{patient_id}/brief", summary="Summarize an authorized patient chart for a doctor")
+async def doctor_chart_brief(patient_id: str, current_user: Any = Depends(get_current_user)):
+    require_role(current_user, "doctor")
+    chart = load_chart_context(patient_id, current_user)
+    records = chart_to_summary_records(chart)
+    try:
+        summary = await run_in_threadpool(summarize_synthetic_history, records)
+        return {
+            "status": "summary_generated",
+            "data_source": "patient_chart",
+            "saved_to_database": False,
+            "summary": summary,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiSummaryError as exc:
+        raise HTTPException(status_code=502, detail="Medical history summarisation failed.") from exc

@@ -5,7 +5,7 @@ export default function Footer() {
         PakHealth AI · Your Health. Your History. Your Future.
       </p>
       <p className="text-xs text-muted-foreground">
-        Demonstration frontend. Dummy records only. Not for clinical use.
+        Clinical decision support only. Not a substitute for professional medical care.
       </p>
     </div>
   );

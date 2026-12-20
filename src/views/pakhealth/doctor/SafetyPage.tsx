@@ -41,14 +41,14 @@ export default function SafetyPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Clinical safety"
-        title={backend ? 'Demonstration safety rules' : 'Demonstration guardrails'}
+        title={backend ? 'Chart safety checks' : 'Demonstration guardrails'}
         description={backend
-          ? 'Backend mode evaluates versioned demonstration rules on the authorized chart. These alerts are not clinically validated decision support.'
+          ? 'Safety rules run on the authorized live chart. These alerts are not clinically validated decision support.'
           : 'These checks use a short list of dummy rules. They are not clinically validated and must not be used for treatment.'}
       />
       <DemoNotice>
         {backend
-          ? 'The four demonstration rules run on the backend and stay separate from Gemini. Open a consented patient chart first. Scripted demo records are not injected in backend mode.'
+          ? 'Allergy, kidney, HbA1c, and interaction checks run on the backend and stay separate from Gemini. Open a consented patient chart first.'
           : 'Allergy, kidney, HbA1c and interaction examples below are scripted. A new prescription or lab result also runs the same checker.'}
       </DemoNotice>
       <div className="flex flex-wrap gap-2">
@@ -103,7 +103,7 @@ export default function SafetyPage() {
         </div>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title="No alerts in this view" body={backend ? 'Clear a filter or evaluate the backend demonstration rules for the open patient chart.' : 'Clear a filter or run one of the four demonstration scenarios.'} />
+        <EmptyState title="No alerts in this view" body={backend ? 'Clear a filter or evaluate the safety checks for the open patient chart.' : 'Clear a filter or run one of the four demonstration scenarios.'} />
       ) : (
         <div className="space-y-3">
           {rows.map((item) => {
@@ -127,7 +127,7 @@ export default function SafetyPage() {
                   <div><dt className="text-xs text-muted-foreground">Relevant history</dt><dd>{item.history}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Trigger</dt><dd>{item.trigger}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Explanation</dt><dd>{item.explanation}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Suggested demo review</dt><dd>{item.action}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">{backend ? 'Suggested review' : 'Suggested demo review'}</dt><dd>{item.action}</dd></div>
                 </dl>
                 <div className="mt-3">
                   <ExplainButton topic="warning" context={{ warning: item.title }} />

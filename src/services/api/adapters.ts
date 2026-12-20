@@ -11,6 +11,7 @@ import type {
   ScanDraft,
   Session,
 } from 'src/types/pakhealth';
+
 import type {
   BackendAllergy,
   BackendLabResult,
@@ -124,6 +125,7 @@ export function mapMedicalRecord(row: BackendMedicalRecord, labs: BackendLabResu
     type: CATEGORY_TO_TYPE[row.record_category] ?? 'outpatient-visit',
     date: row.record_date,
     diagnosis: row.title,
+    condition: text(recordData.condition) || undefined,
     doctorName: '',
     facility,
     description: row.description ?? '',
@@ -145,6 +147,19 @@ export function mapAllergy(row: BackendAllergy): Allergy {
     name: row.allergen,
     severity: row.severity === 'severe' ? 'severe' : 'moderate',
   };
+}
+
+export function conditionsFromRecords(records: MedicalRecord[]): Patient['conditions'] {
+  return records
+    .filter((item) => item.verificationStatus === 'verified' && Boolean(item.condition))
+    .map((item) => ({
+      id: item.id,
+      name: item.condition as string,
+      since: item.date,
+      status: 'active' as const,
+      severity: item.layer === 'specific' ? 'high' as const : 'moderate' as const,
+      layer: item.layer,
+    }));
 }
 
 export function emptyPatient(partial: Partial<Patient> & Pick<Patient, 'id' | 'name'>): Patient {
@@ -189,8 +204,25 @@ export function applyVitals(patient: Patient, vitals: BackendVital[]): Patient {
     ...patient,
     vitals: {
       ...patient.vitals,
-      bp: [...bpDates.values()],
-      glucose,
+      bp: [...bpDates.values()]
+        .filter((item) => item.systolic > 0 && item.diastolic > 0)
+        .sort((a, b) => a.date.localeCompare(b.date)),
+      glucose: glucose.sort((a, b) => a.date.localeCompare(b.date)),
+    },
+  };
+}
+
+export function applyLabs(patient: Patient, labs: BackendLabResult[]): Patient {
+  const hba1c = labs
+    .filter((item) => /hba1c/i.test(item.test_name) && item.value_numeric !== null && item.value_numeric !== '')
+    .map((item) => ({ date: item.measured_at, value: Number(item.value_numeric) }))
+    .filter((item) => Number.isFinite(item.value))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    ...patient,
+    vitals: {
+      ...patient.vitals,
+      hba1c,
     },
   };
 }
@@ -315,8 +347,8 @@ export function alertsFromSafetyEngine(patientId: string, response: import('./ty
     trigger: item.rule_id,
     explanation: `${item.explanation} ${response.disclaimer}`,
     action: item.urgency === 'urgent'
-      ? 'Urgent demonstration warning. A qualified clinician must review the source records. This is not a treatment instruction.'
-      : 'Informational demonstration alert. A qualified clinician must review the source records.',
+      ? 'Urgent warning. A qualified clinician must review the source records. This is not a treatment instruction.'
+      : 'Informational alert. A qualified clinician must review the source records.',
     createdAt: new Date().toISOString(),
     status: 'open',
     ruleId: item.rule_id,

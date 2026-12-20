@@ -11,7 +11,7 @@ export default function EmergencyHomePage() {
         <div className="flex items-center gap-3">
           <Siren className="size-8" />
           <div>
-            <p className="text-xs uppercase tracking-wide text-white/70">{backend ? 'Backend emergency access' : 'Paramedic demonstration'}</p>
+            <p className="text-xs uppercase tracking-wide text-white/70">{backend ? 'Emergency access' : 'Paramedic demonstration'}</p>
             <h1 className="text-3xl font-semibold">Emergency access</h1>
           </div>
         </div>

@@ -41,7 +41,7 @@ export default function SettingsPage() {
         eyebrow="Settings"
         title={isBackendMode() ? 'Account and preferences' : 'Demo preferences'}
         description={isBackendMode()
-          ? 'Profile values shown here come from the signed-in backend chart when available. Saving still updates this browser session unless a profile write API is added.'
+          ? 'Profile values shown here come from the signed-in chart. Preference changes stay in this browser.'
           : 'Changes stay in this browser. Reset restores the original dummy charts.'}
       />
       <Card>
@@ -163,25 +163,29 @@ export default function SettingsPage() {
           />
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader><CardTitle>Prepared integration</CardTitle></CardHeader>
-        <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
-          <p><span className="text-muted-foreground">App: </span>{appConfig.name}</p>
-          <p><span className="text-muted-foreground">Environment: </span>{appConfig.env}</p>
-          <p><span className="text-muted-foreground">Data mode: </span>{appConfig.dataMode}</p>
-          <p><span className="text-muted-foreground">API base: </span>{appConfig.apiBaseUrl}</p>
-          <p><span className="text-muted-foreground">AI service: </span>{appConfig.aiServiceUrl || 'Handled by FastAPI'}</p>
-          <p><span className="text-muted-foreground">Mock data: </span>{appConfig.enableMockData ? 'On' : 'Off'}</p>
-          <p><span className="text-muted-foreground">Demo auth: </span>{appConfig.enableDemoAuth ? 'On' : 'Off'}</p>
-          <DemoNotice>No backend secrets are stored in frontend environment variables. Backend mode never falls back to mock data after a real API failure.</DemoNotice>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Reset demonstration</CardTitle></CardHeader>
-        <CardContent>
-          <Button type="button" variant="destructive" onClick={() => setConfirmReset(true)}>Restore original dummy data</Button>
-        </CardContent>
-      </Card>
+      {!isBackendMode() && (
+        <>
+          <Card>
+            <CardHeader><CardTitle>Prepared integration</CardTitle></CardHeader>
+            <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
+              <p><span className="text-muted-foreground">App: </span>{appConfig.name}</p>
+              <p><span className="text-muted-foreground">Environment: </span>{appConfig.env}</p>
+              <p><span className="text-muted-foreground">Data mode: </span>{appConfig.dataMode}</p>
+              <p><span className="text-muted-foreground">API base: </span>{appConfig.apiBaseUrl}</p>
+              <p><span className="text-muted-foreground">AI service: </span>{appConfig.aiServiceUrl || 'Handled by FastAPI'}</p>
+              <p><span className="text-muted-foreground">Mock data: </span>{appConfig.enableMockData ? 'On' : 'Off'}</p>
+              <p><span className="text-muted-foreground">Demo auth: </span>{appConfig.enableDemoAuth ? 'On' : 'Off'}</p>
+              <DemoNotice>No backend secrets are stored in frontend environment variables. Backend mode never falls back to mock data after a real API failure.</DemoNotice>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Reset demonstration</CardTitle></CardHeader>
+            <CardContent>
+              <Button type="button" variant="destructive" onClick={() => setConfirmReset(true)}>Restore original dummy data</Button>
+            </CardContent>
+          </Card>
+        </>
+      )}
       <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
         <DialogContent>
           <DialogHeader>

@@ -153,6 +153,7 @@ export interface MedicalRecord {
   type: RecordType;
   date: string;
   diagnosis: string;
+  condition?: string;
   doctorName: string;
   facility: string;
   description: string;

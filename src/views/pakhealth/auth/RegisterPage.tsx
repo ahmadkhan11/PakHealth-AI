@@ -29,7 +29,7 @@ export default function RegisterPage() {
     <AuthShell
       title={backend ? 'Create a patient account' : 'Create a demo account'}
       subtitle={backend
-        ? 'The backend registers patients only. Password must be at least 10 characters. Doctor and paramedic accounts are not created here.'
+        ? 'Create a patient account. Password must be at least 10 characters. Doctor and paramedic accounts are issued separately.'
         : 'Registration stays in this browser. The next step asks for the demonstration code 123456.'}
       footer={<p className="text-sm text-muted-foreground">Already registered? <Link className="text-primary" to="/auth/login">Sign in</Link></p>}
     >

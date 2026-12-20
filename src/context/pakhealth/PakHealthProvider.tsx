@@ -25,7 +25,7 @@ import {
 } from 'src/services/api/medicalRecordsApi';
 import { extractReport, reviewReport } from 'src/services/api/scannerApi';
 import { detectAlerts, evaluateMySafety, evaluatePatientSafety } from 'src/services/api/clinicalSafetyApi';
-import { summarizeHistory } from 'src/services/api/doctorBriefApi';
+import { summarizeDoctorChart, summarizeMyChart } from 'src/services/api/doctorBriefApi';
 import { askAssistant } from 'src/services/api/assistantApi';
 import { consumeEmergencyToken as consumeBackendEmergencyToken, createEmergencyToken } from 'src/services/api/emergencyApi';
 import {
@@ -234,6 +234,29 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
       setUnauthorizedHandler(null);
     };
   }, [refreshBackendChart]);
+
+  useEffect(() => {
+    if (!isBackendMode()) return undefined;
+    const refreshLiveChart = () => {
+      const session = stateRef.current.session;
+      if (!session) return;
+      if (session.role === 'patient') {
+        void refreshBackendChart(session);
+        return;
+      }
+      if (session.role === 'doctor' && stateRef.current.selectedPatientId) {
+        void loadDoctorChart(stateRef.current.selectedPatientId).then((chart) => {
+          applyChart(chart, session);
+        }).catch(() => undefined);
+      }
+    };
+    const timer = window.setInterval(refreshLiveChart, 20000);
+    window.addEventListener('focus', refreshLiveChart);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshLiveChart);
+    };
+  }, [applyChart, refreshBackendChart]);
 
   const login = useCallback(async (email: string, password: string, remember: boolean) => {
     setBusy(true);
@@ -974,10 +997,10 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
 
   const loadDoctorPatient = useCallback(async (patientId: string) => {
     if (!isBackendMode()) {
-      return { ok: false as const, message: 'Patient UUID lookup is used in backend mode.' };
+      return { ok: false as const, message: 'CNIC lookup is used in backend mode.' };
     }
     if (stateRef.current.session?.role !== 'doctor') {
-      return { ok: false as const, message: 'Only a doctor can open a patient chart by ID.' };
+      return { ok: false as const, message: 'Only a doctor can open a patient chart.' };
     }
     setBusy(true);
     try {
@@ -1109,16 +1132,14 @@ export function PakHealthProvider({ children }: { children: ReactNode }) {
     const patient = current.patients.find((item) => item.id === patientId);
     if (!patient) return { ok: false as const, message: 'Choose a patient first.' };
     if (isBackendMode()) {
-      if (current.session?.role !== 'patient') {
-        return { ok: false as const, message: 'POST /api/ai/summarize-history is limited to the signed-in patient. A doctor brief endpoint is not available.' };
-      }
-      const records = toSyntheticRecords(current.records, backendLabs.current, backendAllergies.current);
-      if (!records.length) {
+      if (current.session?.role === 'patient' && !current.records.length) {
         return { ok: false as const, message: 'Add at least one record before requesting a summary.' };
       }
       setBusy(true);
       try {
-        const response = await summarizeHistory(records);
+        const response = current.session?.role === 'doctor'
+          ? await summarizeDoctorChart(patientId)
+          : await summarizeMyChart();
         const brief = briefFromSummary(patientId, response);
         setState((latest) => ({
           ...latest,

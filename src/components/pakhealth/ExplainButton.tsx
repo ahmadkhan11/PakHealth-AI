@@ -59,7 +59,7 @@ export function ExplainButton({
           <p>{text}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             {isBackendMode()
-              ? 'Assistant response for a synthetic-record demonstration. It is not medical advice.'
+              ? 'Assistant response from the live chart. It is not medical advice.'
               : 'Simulated Roman Urdu from a predefined template. It is not a translation model and not medical advice.'}
           </p>
           {settings.audioReadout && (

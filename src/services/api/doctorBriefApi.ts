@@ -7,3 +7,15 @@ export function summarizeHistory(records: SyntheticHistoryRecord[]) {
     body: { records },
   });
 }
+
+export function summarizeDoctorChart(patientId: string) {
+  return apiRequest<HistorySummaryResponse>(`/api/ai/patients/${patientId}/brief`, {
+    method: 'POST',
+  });
+}
+
+export function summarizeMyChart() {
+  return apiRequest<HistorySummaryResponse>('/api/ai/me/brief', {
+    method: 'POST',
+  });
+}

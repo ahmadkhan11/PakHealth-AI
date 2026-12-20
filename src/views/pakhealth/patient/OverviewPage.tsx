@@ -12,13 +12,14 @@ import { EmptyState } from 'src/components/pakhealth/chrome';
 import { isBackendMode } from 'src/config/env';
 
 export default function PatientOverviewPage() {
-  const { session } = useAuth();
+  const { session, busy } = useAuth();
   const { activePatient } = usePatient();
   const { recordsFor, drafts, alerts, activities } = useMedicalRecords();
   const backend = isBackendMode();
   const patient = activePatient;
   if (!patient) {
-    return <EmptyState title="No chart is linked" body="Sign in with the patient demo or register a patient account." />;
+    if (backend && busy) return <EmptyState title="Loading chart" body="Opening the live patient chart." />;
+    return <EmptyState title="No chart is linked" body={backend ? 'Sign in with a patient account to open the live chart.' : 'Sign in with the patient demo or register a patient account.'} />;
   }
   const records = recordsFor(patient.id);
   const pendingRecords = records.filter((item) => item.verificationStatus === 'pending').length;
@@ -54,9 +55,9 @@ export default function PatientOverviewPage() {
       </Card>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ClipboardList} label="Total medical records" value={records.length} hint="General and specific" />
-        <StatCard icon={Activity} tone="navy" label="Active conditions" value={activeConditions.length} hint="From the demo chart" />
+        <StatCard icon={Activity} tone="navy" label="Active conditions" value={activeConditions.length} hint={backend ? 'From the live chart' : 'From the demo chart'} />
         <StatCard icon={FileClock} tone="amber" label="Pending verifications" value={pendingRecords + pendingDrafts} hint="Records and scans" />
-        <StatCard icon={ShieldAlert} tone="red" label="Critical alerts" value={critical} hint="Open demonstration alerts" />
+        <StatCard icon={ShieldAlert} tone="red" label="Critical alerts" value={critical} hint={backend ? 'Open chart alerts' : 'Open demonstration alerts'} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -170,7 +171,7 @@ export default function PatientOverviewPage() {
         </Card>
       </div>
       <DemoNotice>
-        <span className="inline-flex items-center gap-1"><AlertTriangle className="size-3.5" /> Open alerts on this chart are demonstration rules. They are not clinical advice.</span>
+        <span className="inline-flex items-center gap-1"><AlertTriangle className="size-3.5" /> {backend ? 'Open alerts are safety checks on this chart. They are not clinical advice.' : 'Open alerts on this chart are demonstration rules. They are not clinical advice.'}</span>
       </DemoNotice>
     </div>
   );

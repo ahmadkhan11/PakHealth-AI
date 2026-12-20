@@ -109,7 +109,7 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
     <div className="space-y-4">
       <DemoNotice>
         {backend
-          ? 'Backend extraction uses Gemini for designated synthetic demo accounts only. Do not upload real identifiable patient documents. Patient confirmation saves a pending record. Doctor verification is a separate step.'
+          ? 'Document extraction uses Gemini on designated test accounts. Do not upload real identifiable patient documents. Patient confirmation saves a pending record. Doctor verification is a separate step.'
           : 'Simulated extraction only. PakHealth does not read handwriting or run OCR. Results below are predefined dummy fields chosen from the document type and file name.'}
       </DemoNotice>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -284,7 +284,7 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
           <DialogHeader>
             <DialogTitle>Verify and sign this extraction?</DialogTitle>
             <DialogDescription>
-              The edited fields will be marked doctor-verified, copied onto the patient timeline, and checked by the demonstration safety rules.
+              The edited fields will be marked doctor-verified, copied onto the patient timeline, and checked by the safety rules.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

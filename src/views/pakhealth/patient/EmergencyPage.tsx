@@ -19,19 +19,22 @@ export default function PatientEmergencyPage() {
   const [token, setToken] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [error, setError] = useState('');
-  if (!activePatient) return <EmptyState title="No emergency profile" body="Open this page from the patient demo." />;
+  if (!activePatient) {
+    if (backend && busy) return <EmptyState title="Loading chart" body="Opening the live emergency profile." />;
+    return <EmptyState title="No emergency profile" body={backend ? 'Sign in with a patient account to open the emergency card.' : 'Open this page from the patient demo.'} />;
+  }
   const patient = activePatient;
   const card = toEmergencyCard(patient);
   const payload = backend ? token : emergencyPayload(patient.cnic);
 
   function exportCard() {
     if (!settings.pdfExport) {
-      toast.message('Turn on PDF export in Settings. The demo opens the browser print dialog.');
+      toast.message(backend ? 'Turn on PDF export in Settings to open the print dialog.' : 'Turn on PDF export in Settings. The demo opens the browser print dialog.');
       return;
     }
     printHtmlDocument(`${patient.name} emergency card`, `
       <h1>PakHealth AI emergency card</h1>
-      <p class="muted">Demonstration only. Identifier ${escapeHtml(patient.emergencyId)}</p>
+      <p class="muted">${backend ? 'Limited emergency card.' : 'Demonstration only.'} Identifier ${escapeHtml(patient.emergencyId)}</p>
       <div class="card">
         <h2>Patient</h2>
         <p>${escapeHtml(card.name)} · Blood group ${escapeHtml(card.bloodGroup)}</p>

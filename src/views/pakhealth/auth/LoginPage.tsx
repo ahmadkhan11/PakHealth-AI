@@ -39,10 +39,10 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="Sign in"
-      subtitle={backend ? 'Sign in with a Supabase account through the FastAPI login endpoint.' : 'Use a demonstration account. Password for every demo profile is Demo@123.'}
+      subtitle={backend ? 'Sign in with your PakHealth account.' : 'Use a demonstration account. Password for every demo profile is Demo@123.'}
       footer={(
         <p className="text-sm text-muted-foreground">
-          New to the demo? <Link className="text-primary" to="/auth/register">Create an account</Link>
+          {backend ? 'New patient?' : 'New to the demo?'} <Link className="text-primary" to="/auth/register">Create an account</Link>
         </p>
       )}
     >

@@ -7,6 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 's
 import { EmptyState, PageHeader } from 'src/components/pakhealth/chrome';
 import { useAccessControl, useMedicalRecords, usePatient } from 'src/context/pakhealth/hooks';
 import { isBackendMode } from 'src/config/env';
+import { lookupPatientByCnic } from 'src/services/api/patientApi';
+import { errorMessage } from 'src/services/api/apiClient';
 
 export default function PatientSearchPage() {
   const navigate = useNavigate();
@@ -15,6 +17,7 @@ export default function PatientSearchPage() {
   const { loadDoctorPatient } = useMedicalRecords();
   const [query, setQuery] = useState('');
   const [lookupError, setLookupError] = useState('');
+  const [matchedName, setMatchedName] = useState('');
   const backend = isBackendMode();
 
   const rows = useMemo(() => {
@@ -33,9 +36,9 @@ export default function PatientSearchPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Patient search"
-        title={backend ? 'Open a patient chart by ID' : 'Find a demonstration chart'}
+        title={backend ? 'Find a patient by CNIC' : 'Find a demonstration chart'}
         description={backend
-          ? 'The backend has no patient directory or CNIC search. Enter the patient UUID. Specific History still requires active consent.'
+          ? 'Enter the patient CNIC with or without dashes. Specific History still requires active consent.'
           : 'Search by name, dummy CNIC, city, blood group, or a condition you are allowed to see.'}
       />
       {backend ? (
@@ -44,19 +47,32 @@ export default function PatientSearchPage() {
           onSubmit={async (event) => {
             event.preventDefault();
             setLookupError('');
-            const result = await loadDoctorPatient(query.trim());
-            if (!result.ok) {
-              setLookupError(result.message);
-              return;
+            setMatchedName('');
+            try {
+              const match = await lookupPatientByCnic(query.trim());
+              setMatchedName(match.full_name);
+              const result = await loadDoctorPatient(match.patient_id);
+              if (!result.ok) {
+                setLookupError(result.message);
+                return;
+              }
+              selectPatient(match.patient_id);
+              navigate('/doctor/records');
+            } catch (error) {
+              setLookupError(errorMessage(error, 'No patient matched that CNIC.'));
             }
-            selectPatient(query.trim());
-            navigate('/doctor/records');
           }}
         >
           <div className="space-y-1">
-            <Label htmlFor="patient-search">Patient ID</Label>
-            <Input id="patient-search" value={query} placeholder="Patient UUID" onChange={(event) => setQuery(event.target.value)} />
+            <Label htmlFor="patient-search">CNIC</Label>
+            <Input
+              id="patient-search"
+              value={query}
+              placeholder="35202-1234567-1"
+              onChange={(event) => setQuery(event.target.value)}
+            />
           </div>
+          {matchedName && <p className="text-sm text-muted-foreground">Matched {matchedName}</p>}
           {lookupError && <p className="text-sm text-destructive">{lookupError}</p>}
           <Button type="submit">Open record</Button>
         </form>

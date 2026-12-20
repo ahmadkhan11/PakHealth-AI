@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { Link } from 'react-router';
-import { appConfig } from 'src/config/env';
+import { appConfig, isBackendMode } from 'src/config/env';
 import { ModeBanner } from 'src/components/pakhealth/ModeBanner';
 
 export function AuthShell({
@@ -30,15 +30,19 @@ export function AuthShell({
         <div className="max-w-md space-y-4">
           <h1 className="text-4xl font-semibold leading-tight">A clinical chart that stays with the patient.</h1>
           <p className="text-sm leading-relaxed text-white/80">
-            Review general and specific history, simulate document checks, and open a limited emergency card. Every record in this build is dummy data.
+            {isBackendMode()
+              ? 'Review general and specific history, scan reports, and open a limited emergency card from the live chart.'
+              : 'Review general and specific history, simulate document checks, and open a limited emergency card. Every record in this build is dummy data.'}
           </p>
           <ul className="space-y-2 text-sm text-white/85">
-            <li>Patient, doctor, and paramedic demonstration modes</li>
+            <li>{isBackendMode() ? 'Patient, doctor, and paramedic portals' : 'Patient, doctor, and paramedic demonstration modes'}</li>
             <li>Dual-layer history with patient-controlled access</li>
-            <li>Simulated safety checks, not clinical advice</li>
+            <li>{isBackendMode() ? 'Safety checks and AI guidance, not a diagnosis' : 'Simulated safety checks, not clinical advice'}</li>
           </ul>
         </div>
-        <p className="text-xs text-white/60">Frontend demonstration. No hospital system is connected.</p>
+        <p className="text-xs text-white/60">
+          {isBackendMode() ? 'Authorized clinical access only.' : 'Frontend demonstration. No hospital system is connected.'}
+        </p>
       </section>
       <section className="flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md space-y-6">

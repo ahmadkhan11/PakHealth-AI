@@ -36,31 +36,31 @@ export default function DoctorOverviewPage() {
         eyebrow="Doctor overview"
         title={greeting(session?.name ?? 'Doctor')}
         description={backend
-          ? 'Open an authorized patient chart, review pending records, and evaluate demonstration safety rules before a visit.'
+          ? 'Search a patient by CNIC, review pending records, and generate AI visit guidance from the live chart.'
           : 'Review dummy charts, sign simulated extractions, and read demonstration safety alerts before a visit.'}
       />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Users} label="Patients in the demo" value={patients.length} hint="Searchable dummy charts" />
+        <StatCard icon={Users} label={backend ? 'Open charts' : 'Patients in the demo'} value={patients.length} hint={backend ? 'Charts opened in this session' : 'Searchable dummy charts'} />
         <StatCard icon={Clock3} tone="amber" label="Pending verifications" value={pending} hint="Drafts and unsigned records" />
         <StatCard icon={ShieldAlert} tone="red" label="Open alerts" value={open.length} hint={`${critical} critical`} />
-        <StatCard icon={AlertTriangle} tone="navy" label="Conflicts caught" value={caught} hint="Critical and high, simulated" />
+        <StatCard icon={AlertTriangle} tone="navy" label="Conflicts caught" value={caught} hint={backend ? 'Critical and high alerts' : 'Critical and high, simulated'} />
       </div>
       <Card>
         <CardHeader><CardTitle>Clinical impact snapshot</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
           <div>
             <p className="text-2xl font-semibold">{caught}</p>
-            <p className="text-sm text-muted-foreground">Simulated drug or allergy conflicts caught</p>
+            <p className="text-sm text-muted-foreground">{backend ? 'Drug or allergy conflicts caught' : 'Simulated drug or allergy conflicts caught'}</p>
           </div>
           <div>
             <p className="text-2xl font-semibold">{visibleAlerts.length * 6} min</p>
-            <p className="text-sm text-muted-foreground">Illustrative time saved, counting 6 minutes per alert</p>
+            <p className="text-sm text-muted-foreground">{backend ? 'Open alerts waiting for review' : 'Illustrative time saved, counting 6 minutes per alert'}</p>
           </div>
           <div>
             <p className="text-2xl font-semibold">{open.length}</p>
-            <p className="text-sm text-muted-foreground">Alerts still waiting for a demo review</p>
+            <p className="text-sm text-muted-foreground">{backend ? 'Alerts still waiting for review' : 'Alerts still waiting for a demo review'}</p>
           </div>
-          <DemoNotice>These figures are a demonstration model. They are not measured clinical outcomes.</DemoNotice>
+          {!backend && <DemoNotice>These figures are a demonstration model. They are not measured clinical outcomes.</DemoNotice>}
         </CardContent>
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">

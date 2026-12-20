@@ -22,7 +22,7 @@ export function printHtmlDocument(title: string, bodyHtml: string) {
   </head>
   <body>
     ${bodyHtml}
-    <p class="muted">PakHealth AI demonstration export. This document is not a medical certificate and not clinical advice.</p>
+    <p class="muted">PakHealth AI export. This document is not a medical certificate and not clinical advice.</p>
     <script>window.onload = function () { window.print(); };</script>
   </body>
 </html>`);

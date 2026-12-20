@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Copy, RefreshCw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from 'src/components/ui/button';
@@ -13,6 +14,9 @@ import { escapeHtml, formatDateTime } from 'src/utils/pakhealth/format';
 import { briefHiddenFromDoctor } from 'src/utils/pakhealth/privacy';
 import { printHtmlDocument } from 'src/utils/pakhealth/print';
 import { isBackendMode } from 'src/config/env';
+import { getDoctorCareGuide, type CareGuide } from 'src/services/api/careGuideApi';
+import { errorMessage } from 'src/services/api/apiClient';
+import { CareGuideCards } from 'src/components/pakhealth/CareGuideCards';
 
 export default function BriefPage() {
   const { busy, settings } = useAuth();
@@ -25,6 +29,8 @@ export default function BriefPage() {
     : undefined;
   const withheld = Boolean(stored && !brief);
   const backend = isBackendMode();
+  const [guide, setGuide] = useState<CareGuide | null>(null);
+  const [guideError, setGuideError] = useState('');
 
   function exportPdf() {
     if (!brief || !activePatient) return;
@@ -47,9 +53,9 @@ export default function BriefPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="30-second doctor brief"
-        title="A template summary for the visit"
+        title={backend ? 'AI visit brief and medicine review' : 'A template summary for the visit'}
         description={backend
-          ? 'POST /api/ai/summarize-history is limited to the signed-in patient. This doctor screen cannot call that endpoint.'
+          ? 'Generate a chart summary and medicine considerations from the live patient record. This is not a prescription.'
           : 'Generate fills a fixed three-part template with this chart\'s dummy data. Regenerate cycles the wording. Nothing is sent to an AI service.'}
         actions={activePatient && (
           <div className="space-y-1">
@@ -62,11 +68,11 @@ export default function BriefPage() {
       />
       <DemoNotice>
         {backend
-          ? 'Doctor brief generation is blocked in backend mode because the summarisation API is patient-only and does not load records by patient ID.'
+          ? 'AI guidance is educational. Confirm medicines, allergies, and follow-up against the source chart before acting.'
           : 'Simulated clinical summary. Not a diagnosis and not a substitute for reading the chart.'}
       </DemoNotice>
       {!activePatient ? (
-        <EmptyState title="Select a patient" body="The doctor demo needs a chart before it can fill the brief." />
+        <EmptyState title="Select a patient" body={backend ? 'Search a patient by CNIC before generating a visit brief.' : 'The doctor demo needs a chart before it can fill the brief.'} />
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
@@ -74,6 +80,24 @@ export default function BriefPage() {
               <Sparkles />
               {busy ? 'Generating…' : 'Generate brief'}
             </Button>
+            {backend && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={async () => {
+                  setGuideError('');
+                  try {
+                    const response = await getDoctorCareGuide(activePatient.id);
+                    setGuide(response.data);
+                  } catch (error) {
+                    setGuideError(errorMessage(error, 'Medicine guidance could not be generated.'));
+                  }
+                }}
+              >
+                Medicine and care guidance
+              </Button>
+            )}
             {brief && (
               <>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => void generateBrief(activePatient.id)}>
@@ -98,12 +122,16 @@ export default function BriefPage() {
               </>
             )}
           </div>
+          {guideError && <p className="text-sm text-destructive">{guideError}</p>}
+          {guide && <CareGuideCards guide={guide} audience="doctor" />}
           {!brief ? (
             <EmptyState
               title={withheld ? 'Saved brief hidden' : 'No brief yet'}
               body={withheld
                 ? 'That summary included Specific History. Generate it again to use General History only.'
-                : 'Generate a three-bullet summary from the selected dummy chart.'}
+                : backend
+                  ? 'Generate a summary from the live patient chart.'
+                  : 'Generate a three-bullet summary from the selected dummy chart.'}
             />
           ) : (
             <div className="space-y-4">

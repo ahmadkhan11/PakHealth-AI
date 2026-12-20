@@ -34,7 +34,7 @@ export default function ProfileSheet() {
 
   return (
     <Sheet>
-      <SheetTrigger className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-primary/5" aria-label="Open profile and demo roles">
+      <SheetTrigger className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-primary/5" aria-label="Open profile">
         <Avatar className="h-8 w-8">
           <AvatarFallback>{initials(name)}</AvatarFallback>
         </Avatar>
@@ -72,7 +72,7 @@ export default function ProfileSheet() {
         )}
         {isBackendMode() && (
           <p className="mt-6 border-t px-6 py-4 text-sm text-muted-foreground">
-            Backend mode uses the role stored on the signed-in profile. Role switching is disabled.
+            This account stays on the role stored for the signed-in profile.
           </p>
         )}
         <div className="space-y-2 px-6">
