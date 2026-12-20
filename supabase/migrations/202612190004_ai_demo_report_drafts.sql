@@ -1,4 +1,4 @@
-﻿-- PakHealth AI: Secure, single-use synthetic report drafts
+-- PakHealth AI: Secure, single-use synthetic report drafts
 -- Migration: 202612190004
 
 CREATE TABLE IF NOT EXISTS public.ai_demo_report_drafts (
