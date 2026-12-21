@@ -27,14 +27,14 @@ def _one(response: Any) -> dict | None:
 
 
 def ensure_demo_patient(user: Any) -> tuple[str, str]:
-    """Verify that the authenticated user owns a designated demo patient account."""
+    """Verify that the authenticated user owns a patient account."""
 
     profile_id = actor_profile_id(user)
 
     try:
         response = (
             supabase_admin.table("profiles")
-            .select("id, role, is_demo")
+            .select("id, role")
             .eq("id", profile_id)
             .limit(1)
             .execute()
@@ -44,17 +44,13 @@ def ensure_demo_patient(user: Any) -> tuple[str, str]:
     except Exception as exc:
         raise HTTPException(
             status_code=503,
-            detail="Unable to verify demo account.",
+            detail="Unable to verify the patient account.",
         ) from exc
 
-    if (
-        not profile
-        or profile.get("role") != "patient"
-        or profile.get("is_demo") is not True
-    ):
+    if not profile or profile.get("role") != "patient":
         raise HTTPException(
             status_code=403,
-            detail="This feature is restricted to designated synthetic demo accounts.",
+            detail="Only a signed-in patient can scan a report.",
         )
 
     patient = get_patient_by_profile(profile_id)
@@ -207,7 +203,7 @@ def save_confirmed_demo_report(
         if error_code == "42501":
             raise HTTPException(
                 status_code=403,
-                detail="This demo account is not authorised to save the report.",
+                detail="This patient account is not authorised to save the report.",
             ) from exc
 
         raise HTTPException(

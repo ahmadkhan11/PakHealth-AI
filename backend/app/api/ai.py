@@ -132,7 +132,7 @@ async def extract_report(
             detail="File content does not match its declared file type.",
         )
 
-    # Require a designated demo account before sending content to Gemini.
+    # Require a signed-in patient account before sending content to Gemini.
     ensure_demo_patient(current_user)
 
     try:

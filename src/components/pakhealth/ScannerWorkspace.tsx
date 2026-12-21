@@ -109,7 +109,7 @@ export function ScannerWorkspace({ mode }: { mode: 'patient' | 'doctor' }) {
     <div className="space-y-4">
       <DemoNotice>
         {backend
-          ? 'Document extraction uses Gemini on designated test accounts. Do not upload real identifiable patient documents. Patient confirmation saves a pending record. Doctor verification is a separate step.'
+          ? 'Document extraction uses Gemini. Do not upload real identifiable patient documents. Patient confirmation saves a pending record. Doctor verification is a separate step.'
           : 'Simulated extraction only. PakHealth does not read handwriting or run OCR. Results below are predefined dummy fields chosen from the document type and file name.'}
       </DemoNotice>
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">

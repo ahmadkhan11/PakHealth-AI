@@ -59,7 +59,8 @@ def register_patient(
         supabase_admin.table("profiles").insert({
             "id": user_id,
             "full_name": payload.full_name,
-            "role": "patient"
+            "role": "patient",
+            "is_demo": True,
         }).execute()
 
         # 4. Create patient record.
